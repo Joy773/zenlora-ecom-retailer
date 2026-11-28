@@ -83,14 +83,16 @@ export function ProductCardAddToCartIcon({
   product: CartProduct;
 }) {
   const { addItem } = useCart();
+  const unavailable = product.inStock === false;
 
   return (
     <button
       type="button"
+      disabled={unavailable}
       aria-label={`Add ${product.name} to cart`}
-      title="Add to cart"
+      title={unavailable ? "Out of stock" : "Add to cart"}
       onClick={() => addToCartWithToast(addItem, product)}
-      className="absolute top-3 right-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-foreground shadow-sm transition-colors hover:bg-accent hover:text-white"
+      className="absolute top-3 right-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-foreground shadow-sm transition-colors hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-white disabled:hover:text-foreground"
     >
       <HiOutlineShoppingCart className="h-5 w-5" />
     </button>
