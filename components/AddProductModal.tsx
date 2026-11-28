@@ -56,9 +56,14 @@ const textareaClassName =
   "rounded-xl border border-primary bg-white px-4 py-3 text-sm text-foreground outline-none transition-colors placeholder:text-foreground/35 focus:border-accent";
 
 function parseMoney(value: string) {
-  const cleaned = value.replace(/[^0-9.]/g, "");
-  if (!cleaned) return null;
+  const normalized = value
+    .trim()
+    .replace(/^(?:৳|tk\.?|bdt)\s*/i, "");
+  if (!/^(?:\d+(?:\.\d{1,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?)$/.test(normalized)) {
+    return null;
+  }
 
+  const cleaned = normalized.replaceAll(",", "");
   const amount = Number(cleaned);
   return Number.isFinite(amount) ? amount : null;
 }
@@ -245,6 +250,11 @@ export function AddProductModal({
       return;
     }
 
+  if (parseMoney(nextPrice) === null || (nextDiscountPrice && parseMoney(nextDiscountPrice) === null)) {
+    setSizeError("Use a valid price, such as 500 or 1,500.50.");
+    return;
+  }
+
     if (sizes.some((item) => item !== editingSize && item.toLowerCase() === next.toLowerCase())) {
       setSizeError("This size already exists. Choose a different size name.");
       return;
@@ -308,6 +318,18 @@ export function AddProductModal({
 
     if (!sizePrices[0]?.price && !price) {
       setFormError("Add at least one size with a price before saving.");
+      return;
+    }
+
+    if (
+      (price && parseMoney(price) === null) ||
+      sizePrices.some(
+        (variant) =>
+          parseMoney(variant.price) === null ||
+          Boolean(variant.discountedPrice && parseMoney(variant.discountedPrice) === null),
+      )
+    ) {
+      setFormError("Prices must contain numbers only, such as 500 or 1,500.50.");
       return;
     }
 
