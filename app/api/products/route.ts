@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/admin-auth";
 import { uploadProductImage } from "@/lib/cloudinary";
 import { connectMongoose } from "@/lib/mongoose";
-import { getDiscountPercent, Product } from "@/models/Product";
+import { getDiscountPercent, isValidMoney, Product } from "@/models/Product";
 
 function text(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -15,6 +15,29 @@ function text(formData: FormData, key: string) {
 
 function flag(formData: FormData, key: string) {
   return text(formData, key) === "true";
+}
+
+function normalizeSlug(value: string) {
+  return value.trim().toLowerCase();
+}
+
+function isDuplicateKeyError(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000
+  );
+}
+
+function hasInvalidPrices(
+  variants: { price: string; discountedPrice?: string }[],
+) {
+  return variants.some(
+    (variant) =>
+      !isValidMoney(variant.price) ||
+      Boolean(variant.discountedPrice && !isValidMoney(variant.discountedPrice)),
+  );
 }
 
 function sizePrices(
@@ -148,6 +171,7 @@ export async function POST(request: Request) {
   const quantity = Number(text(formData, "quantity"));
   const category = text(formData, "category");
   const subcategory = text(formData, "subcategory");
+  const seoSlug = normalizeSlug(text(formData, "seoSlug"));
   const submittedSizePrices = sizePrices(formData);
   const price = submittedSizePrices[0]?.price ?? "";
 
@@ -158,10 +182,25 @@ export async function POST(request: Request) {
     );
   }
 
+  if (hasInvalidPrices(submittedSizePrices)) {
+    return NextResponse.json(
+      { error: "Prices must contain numbers only, such as 500 or 1,500.50." },
+      { status: 400 },
+    );
+  }
+
   if (quantity < 0) {
     return NextResponse.json(
       { error: "Quantity cannot be negative." },
       { status: 400 },
+    );
+  }
+
+  await connectMongoose();
+  if (seoSlug && await Product.exists({ seoSlug })) {
+    return NextResponse.json(
+      { error: "This product URL slug is already in use." },
+      { status: 409 },
     );
   }
 
@@ -183,39 +222,47 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 
-  await connectMongoose();
+  try {
+    const product = await Product.create({
+      name,
+      quantity,
+      description: text(formData, "description"),
+      keyBenefits: text(formData, "keyBenefits"),
+      keyIngredients: text(formData, "keyIngredients"),
+      howToUse: text(formData, "howToUse"),
+      perfectFor: text(formData, "perfectFor"),
+      seoMetaTitle: text(formData, "seoMetaTitle"),
+      seoMetaDescription: text(formData, "seoMetaDescription"),
+      seoSlug: seoSlug || undefined,
+      sizes: formData
+        .getAll("sizes")
+        .filter((value): value is string => typeof value === "string")
+        .map((value) => value.trim())
+        .filter(Boolean),
+      sizePrices: sizePrices(formData, sizeImages),
+      inStock: submittedSizePrices.some((variant) => variant.inStock),
+      brand: text(formData, "brand"),
+      format: text(formData, "format"),
+      aboutBrand: text(formData, "aboutBrand"),
+      shipping: text(formData, "shipping"),
+      category,
+      subcategory,
+      isNewArrival: flag(formData, "isNewArrival"),
+      isOffer: flag(formData, "isOffer"),
+      isBestSelling: flag(formData, "isBestSelling"),
+    });
 
-  const product = await Product.create({
-    name,
-    quantity,
-    description: text(formData, "description"),
-    keyBenefits: text(formData, "keyBenefits"),
-    keyIngredients: text(formData, "keyIngredients"),
-    howToUse: text(formData, "howToUse"),
-    perfectFor: text(formData, "perfectFor"),
-    seoMetaTitle: text(formData, "seoMetaTitle"),
-    seoMetaDescription: text(formData, "seoMetaDescription"),
-    seoSlug: text(formData, "seoSlug"),
-    sizes: formData
-      .getAll("sizes")
-      .filter((value): value is string => typeof value === "string")
-      .map((value) => value.trim())
-      .filter(Boolean),
-    sizePrices: sizePrices(formData, sizeImages),
-    inStock: submittedSizePrices.some((variant) => variant.inStock),
-    brand: text(formData, "brand"),
-    format: text(formData, "format"),
-    aboutBrand: text(formData, "aboutBrand"),
-    shipping: text(formData, "shipping"),
-    category,
-    subcategory,
-    isNewArrival: flag(formData, "isNewArrival"),
-    isOffer: flag(formData, "isOffer"),
-    isBestSelling: flag(formData, "isBestSelling"),
-  });
-
-  invalidateCatalogProduct(String(product._id));
-  return NextResponse.json({ id: product._id.toString() });
+    invalidateCatalogProduct(String(product._id));
+    return NextResponse.json({ id: product._id.toString() });
+  } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return NextResponse.json(
+        { error: "This product URL slug is already in use." },
+        { status: 409 },
+      );
+    }
+    throw error;
+  }
 }
 
 export async function PATCH(request: Request) {
@@ -234,6 +281,7 @@ export async function PATCH(request: Request) {
   const quantity = Number(text(formData, "quantity"));
   const category = text(formData, "category");
   const subcategory = text(formData, "subcategory");
+  const seoSlug = normalizeSlug(text(formData, "seoSlug"));
   const submittedSizePrices = sizePrices(formData);
   const price = submittedSizePrices[0]?.price ?? "";
 
@@ -251,10 +299,25 @@ export async function PATCH(request: Request) {
     );
   }
 
+  if (hasInvalidPrices(submittedSizePrices)) {
+    return NextResponse.json(
+      { error: "Prices must contain numbers only, such as 500 or 1,500.50." },
+      { status: 400 },
+    );
+  }
+
   if (quantity < 0) {
     return NextResponse.json(
       { error: "Quantity cannot be negative." },
       { status: 400 },
+    );
+  }
+
+  await connectMongoose();
+  if (seoSlug && await Product.exists({ seoSlug, _id: { $ne: id } })) {
+    return NextResponse.json(
+      { error: "This product URL slug is already in use." },
+      { status: 409 },
     );
   }
 
@@ -276,8 +339,6 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 
-  await connectMongoose();
-
   const product = await Product.findById(id);
 
   if (!product) {
@@ -293,7 +354,7 @@ export async function PATCH(request: Request) {
   product.perfectFor = text(formData, "perfectFor");
   product.seoMetaTitle = text(formData, "seoMetaTitle");
   product.seoMetaDescription = text(formData, "seoMetaDescription");
-  product.seoSlug = text(formData, "seoSlug");
+  product.seoSlug = seoSlug || undefined;
   product.sizes = formData
     .getAll("sizes")
     .filter((value): value is string => typeof value === "string")
@@ -311,7 +372,17 @@ export async function PATCH(request: Request) {
   product.isOffer = flag(formData, "isOffer");
   product.isBestSelling = flag(formData, "isBestSelling");
 
-  await product.save();
+  try {
+    await product.save();
+  } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      return NextResponse.json(
+        { error: "This product URL slug is already in use." },
+        { status: 409 },
+      );
+    }
+    throw error;
+  }
   invalidateCatalogProduct(String(product._id));
   await Product.updateOne(
     { _id: product._id },
