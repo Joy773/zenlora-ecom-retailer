@@ -7,10 +7,12 @@ export default function Pagination({
   currentPage,
   totalPages,
   hrefForPage,
+  ariaLabel,
 }: {
   currentPage: number;
   totalPages: number;
   hrefForPage: (page: number) => string;
+  ariaLabel?: string;
 }) {
   if (totalPages <= 1) return null;
 
@@ -20,7 +22,7 @@ export default function Pagination({
 
   return (
     <nav
-      aria-label="Product pagination"
+      aria-label={ariaLabel ?? "Product pagination"}
       className="mt-8 flex flex-wrap items-center justify-center gap-1.5 sm:mt-10 sm:gap-2"
     >
       <Link
