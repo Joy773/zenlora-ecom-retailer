@@ -4,6 +4,7 @@ import { Inter, Playfair_Display } from "next/font/google";
 import Providers from "@/components/providers";
 import SiteShell from "@/components/site-shell";
 import "./globals.css";
+import { siteUrl } from "@/lib/site-url";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -16,7 +17,8 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Zenlora",
+  metadataBase: siteUrl,
+  title: { default: "Zenlora", template: "%s | Zenlora" },
   description: "Zenlora skincare retailer",
 };
 
