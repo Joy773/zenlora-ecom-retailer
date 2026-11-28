@@ -13,6 +13,7 @@ import {
 export type CartProduct = {
   productId?: string;
   variantSize?: string;
+  inStock?: boolean;
   slug: string;
   name: string;
   price: string;
@@ -30,12 +31,14 @@ type CartState = {
   ready: boolean;
 };
 
+type CartItemReference = Pick<CartProduct, "productId" | "variantSize" | "slug">;
+
 type CartAction =
   | { type: "ADD_ITEM"; product: CartProduct; quantity?: number }
-  | { type: "REMOVE_ITEM"; slug: string }
-  | { type: "SET_QUANTITY"; slug: string; quantity: number }
-  | { type: "INCREMENT"; slug: string }
-  | { type: "DECREMENT"; slug: string }
+  | { type: "REMOVE_ITEM"; item: CartItemReference }
+  | { type: "SET_QUANTITY"; item: CartItemReference; quantity: number }
+  | { type: "INCREMENT"; item: CartItemReference }
+  | { type: "DECREMENT"; item: CartItemReference }
   | { type: "CLEAR_CART" }
   | { type: "HYDRATE"; items: CartItem[] };
 
@@ -45,17 +48,23 @@ type CartContextValue = {
   subtotal: number;
   isHydrated: boolean;
   addItem: (product: CartProduct, quantity?: number) => void;
-  removeItem: (slug: string) => void;
-  setQuantity: (slug: string, quantity: number) => void;
-  increment: (slug: string) => void;
-  decrement: (slug: string) => void;
+  removeItem: (item: CartItemReference) => void;
+  setQuantity: (item: CartItemReference, quantity: number) => void;
+  increment: (item: CartItemReference) => void;
+  decrement: (item: CartItemReference) => void;
   clearCart: () => void;
-  getItemQuantity: (slug: string) => number;
+  getItemQuantity: (item: CartItemReference) => number;
 };
 
 const STORAGE_KEY = "zenlora-cart";
 
 const CartContext = createContext<CartContextValue | null>(null);
+
+function itemKey(item: CartItemReference) {
+  return item.productId
+    ? `${item.productId}:${item.variantSize?.trim().toLowerCase() ?? ""}`
+    : item.slug;
+}
 
 function parsePrice(price: string) {
   const value = Number(price.replace(/[^0-9.]/g, ""));
@@ -70,14 +79,14 @@ function cartReducer(state: CartState, action: CartAction): CartState {
     case "ADD_ITEM": {
       const quantity = Math.max(1, action.quantity ?? 1);
       const existing = state.items.find(
-        (item) => item.slug === action.product.slug,
+        (item) => itemKey(item) === itemKey(action.product),
       );
 
       if (existing) {
         return {
           ...state,
           items: state.items.map((item) =>
-            item.slug === action.product.slug
+            itemKey(item) === itemKey(action.product)
               ? { ...item, quantity: item.quantity + quantity }
               : item,
           ),
@@ -93,21 +102,21 @@ function cartReducer(state: CartState, action: CartAction): CartState {
     case "REMOVE_ITEM":
       return {
         ...state,
-        items: state.items.filter((item) => item.slug !== action.slug),
+        items: state.items.filter((item) => itemKey(item) !== itemKey(action.item)),
       };
 
     case "SET_QUANTITY": {
       if (action.quantity <= 0) {
         return {
           ...state,
-          items: state.items.filter((item) => item.slug !== action.slug),
+          items: state.items.filter((item) => itemKey(item) !== itemKey(action.item)),
         };
       }
 
       return {
         ...state,
         items: state.items.map((item) =>
-          item.slug === action.slug
+          itemKey(item) === itemKey(action.item)
             ? { ...item, quantity: action.quantity }
             : item,
         ),
@@ -118,7 +127,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       return {
         ...state,
         items: state.items.map((item) =>
-          item.slug === action.slug
+          itemKey(item) === itemKey(action.item)
             ? { ...item, quantity: item.quantity + 1 }
             : item,
         ),
@@ -129,7 +138,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
         ...state,
         items: state.items
           .map((item) =>
-            item.slug === action.slug
+            itemKey(item) === itemKey(action.item)
               ? { ...item, quantity: item.quantity - 1 }
               : item,
           )
@@ -192,20 +201,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: "ADD_ITEM", product, quantity });
   }, []);
 
-  const removeItem = useCallback((slug: string) => {
-    dispatch({ type: "REMOVE_ITEM", slug });
+  const removeItem = useCallback((item: CartItemReference) => {
+    dispatch({ type: "REMOVE_ITEM", item });
   }, []);
 
-  const setQuantity = useCallback((slug: string, quantity: number) => {
-    dispatch({ type: "SET_QUANTITY", slug, quantity });
+  const setQuantity = useCallback((item: CartItemReference, quantity: number) => {
+    dispatch({ type: "SET_QUANTITY", item, quantity });
   }, []);
 
-  const increment = useCallback((slug: string) => {
-    dispatch({ type: "INCREMENT", slug });
+  const increment = useCallback((item: CartItemReference) => {
+    dispatch({ type: "INCREMENT", item });
   }, []);
 
-  const decrement = useCallback((slug: string) => {
-    dispatch({ type: "DECREMENT", slug });
+  const decrement = useCallback((item: CartItemReference) => {
+    dispatch({ type: "DECREMENT", item });
   }, []);
 
   const clearCart = useCallback(() => {
@@ -213,8 +222,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const getItemQuantity = useCallback(
-    (slug: string) =>
-      state.items.find((item) => item.slug === slug)?.quantity ?? 0,
+    (item: CartItemReference) =>
+      state.items.find((candidate) => itemKey(candidate) === itemKey(item))?.quantity ?? 0,
     [state.items],
   );
 
