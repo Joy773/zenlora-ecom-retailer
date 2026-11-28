@@ -46,6 +46,8 @@ export default async function RelatedProducts({
                 product={{
                   productId: product.id,
                   slug: product.slug,
+                  variantSize: product.variantSize,
+                  inStock: product.inStock,
                   name: product.name,
                   price: product.price,
                   image: product.image,
