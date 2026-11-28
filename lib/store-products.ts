@@ -18,6 +18,7 @@ export type StoreProductVariant = {
 export type StoreProduct = {
   id: string;
   slug: string;
+  variantSize?: string;
   href: string;
   name: string;
   price: string;
@@ -123,19 +124,19 @@ function mapProduct(product: ProductRecord): StoreProduct {
     }),
   );
   const firstVariant = variants[0];
+  const displayVariant = variants.find((variant) => variant.inStock) ?? firstVariant;
   const images = variants.flatMap((variant) => variant.images);
   const id = product._id.toString();
   const slug = firstValue(product.seoSlug) || id;
-  const salePrice = firstVariant?.discountedPrice ?? "";
-
   return {
     id,
     slug,
+    variantSize: displayVariant?.size,
     href: `/product/${encodeURIComponent(slug)}`,
     name: product.name,
-    price: salePrice || firstVariant?.price || "",
-    compareAtPrice: salePrice ? firstVariant?.price : undefined,
-    discount: firstVariant?.discountPercent ?? null,
+    price: displayVariant?.discountedPrice || displayVariant?.price || "",
+    compareAtPrice: displayVariant?.discountedPrice ? displayVariant.price : undefined,
+    discount: displayVariant?.discountPercent ?? null,
     image: images[0] ?? "",
     images: images.map((src) => ({ src, alt: product.name })),
     alt: product.name,
@@ -267,19 +268,16 @@ function productFilter(options: StoreProductOptions) {
 }
 
 type CardRecord = Pick<ProductRecord, "_id" | "name" | "seoSlug" | "isNewArrival" | "isOffer"> & {
-  variant?: { price?: string; discountedPrice?: string };
+  quantity: number;
+  inStock?: boolean;
+  sizePrices?: ProductRecord["sizePrices"];
   image?: string;
 };
 
 function cardQuery(filter: Record<string, unknown>) {
   const query = Product.find(filter, {
-    name: 1, seoSlug: 1, isNewArrival: 1, isOffer: 1,
-    variant: {
-      $let: {
-        vars: { first: { $arrayElemAt: ["$sizePrices", 0] } },
-        in: { price: "$$first.price", discountedPrice: "$$first.discountedPrice" },
-      },
-    },
+    name: 1, seoSlug: 1, isNewArrival: 1, isOffer: 1, quantity: 1, inStock: 1,
+    sizePrices: 1,
     image: {
       $reduce: {
         input: "$sizePrices",
@@ -301,8 +299,15 @@ function cardQuery(filter: Record<string, unknown>) {
 function mapCard(product: CardRecord) {
   const id = product._id.toString();
   const slug = firstValue(product.seoSlug) || id;
-  const price = firstValue(product.variant?.price);
-  const sale = firstValue(product.variant?.discountedPrice);
+  const variants = product.sizePrices ?? [];
+  const firstAvailableVariant = variants.find((variant) => variant.inStock !== false);
+  const displayVariant = firstAvailableVariant ?? variants[0];
+  const price = firstValue(displayVariant?.price);
+  const sale = firstValue(displayVariant?.discountedPrice);
+  const inStock =
+    product.quantity > 0 &&
+    product.inStock !== false &&
+    (variants.length === 0 || variants.some((variant) => variant.inStock !== false));
   return {
     id, slug, name: product.name, alt: product.name,
     href: `/product/${encodeURIComponent(slug)}`,
@@ -310,6 +315,8 @@ function mapCard(product: CardRecord) {
     compareAtPrice: sale ? price : undefined,
     discount: getDiscountPercent(price, sale),
     image: product.image ?? "",
+    variantSize: firstAvailableVariant?.size?.trim() ?? "",
+    inStock,
     isNewArrival: Boolean(product.isNewArrival),
     isOffer: Boolean(product.isOffer),
   };
