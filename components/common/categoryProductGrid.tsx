@@ -13,6 +13,8 @@ function toCartProduct(product: StoreProductCard): CartProduct {
   return {
     productId: product.id,
     slug: product.slug ?? product.href.replace(/^\/product\//, ""),
+    variantSize: product.variantSize,
+    inStock: product.inStock,
     name: product.name,
     price: product.price,
     image: product.image,
