@@ -9,6 +9,11 @@ import {
   getStoreSubcategoryCounts,
 } from "@/lib/store-products";
 
+export const metadata = {
+  title: "Skincare",
+  description: "Browse cleansers, serums, moisturizers and sunscreen at Zenlora.",
+};
+
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
