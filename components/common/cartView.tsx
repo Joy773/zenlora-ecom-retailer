@@ -16,6 +16,31 @@ import { QuantityStepper } from "./productCartActions";
 
 const checkoutResumeKey = "zenlora:checkout-resume";
 const checkoutIntentKey = "zenlora:checkout-intent";
+const checkoutRequestKey = "zenlora:checkout-request";
+
+function readCheckoutRequestId() {
+  try {
+    return sessionStorage.getItem(checkoutRequestKey);
+  } catch {
+    return null;
+  }
+}
+
+function saveCheckoutRequestId(value: string) {
+  try {
+    sessionStorage.setItem(checkoutRequestKey, value);
+  } catch {
+    // Keep checkout usable when browser storage is unavailable.
+  }
+}
+
+function clearCheckoutRequestId() {
+  try {
+    sessionStorage.removeItem(checkoutRequestKey);
+  } catch {
+    // The in-memory request ID is still cleared below.
+  }
+}
 
 export default function CartView() {
   const { data: session, status: sessionStatus } = useSession();
@@ -39,7 +64,12 @@ export default function CartView() {
   const [signInOpen, setSignInOpen] = useState(false);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const closeCheckout = useCallback(() => setCheckoutOpen(false), []);
-  const orderRequestId = useRef<string | null>(null);
+  const orderRequestId = useRef<string | null>(readCheckoutRequestId());
+
+  const resetCheckoutRequest = useCallback(() => {
+    orderRequestId.current = null;
+    clearCheckoutRequestId();
+  }, []);
   const city = deliveryDetails.city;
   const deliveryFee = getDeliveryFee(city);
 
@@ -122,17 +152,17 @@ export default function CartView() {
     } catch {
       // Keep the current form usable when browser storage is unavailable.
     }
-    orderRequestId.current = null;
+    resetCheckoutRequest();
   };
 
   const clearCartItems = () => {
-    orderRequestId.current = null;
+    resetCheckoutRequest();
     clearCart();
   };
 
-  const changeItemQuantity = (slug: string, quantity: number) => {
-    orderRequestId.current = null;
-    setQuantity(slug, quantity);
+  const changeItemQuantity = (item: typeof items[number], quantity: number) => {
+    resetCheckoutRequest();
+    setQuantity(item, quantity);
   };
 
   const handleCheckout = () => {
@@ -147,7 +177,10 @@ export default function CartView() {
     if (sessionStatus === "loading") return;
 
     if (session?.user.role === "customer") {
-      orderRequestId.current ??= crypto.randomUUID();
+      if (!orderRequestId.current) {
+        orderRequestId.current = crypto.randomUUID();
+        saveCheckoutRequestId(orderRequestId.current);
+      }
       setCheckoutOpen(true);
       return;
     }
@@ -165,7 +198,10 @@ export default function CartView() {
   const handleConfirmOrder = async () => {
     if (isSubmittingOrder) return;
 
-    orderRequestId.current ??= crypto.randomUUID();
+    if (!orderRequestId.current) {
+      orderRequestId.current = crypto.randomUUID();
+      saveCheckoutRequestId(orderRequestId.current);
+    }
     setIsSubmittingOrder(true);
     try {
       const response = await fetch("/api/orders", {
@@ -201,7 +237,7 @@ export default function CartView() {
 
       clearCart();
       setCheckoutOpen(false);
-      orderRequestId.current = null;
+      resetCheckoutRequest();
       toast.success(`Order ${result.orderNumber} has been placed.`);
     } catch (error) {
       toast.error(
@@ -294,10 +330,10 @@ export default function CartView() {
                   </p>
                   <button
                     type="button"
-                  onClick={() => {
-                    orderRequestId.current = null;
-                    removeItem(item.slug);
-                  }}
+                    onClick={() => {
+                      resetCheckoutRequest();
+                      removeItem(item);
+                    }}
                     aria-label={`Remove ${item.name} from cart`}
                     title="Remove from cart"
                     className="mt-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-foreground/50 transition-colors hover:bg-primary/50 hover:text-accent"
@@ -309,10 +345,10 @@ export default function CartView() {
                 <QuantityStepper
                   quantity={item.quantity}
                   onDecrement={() =>
-                    changeItemQuantity(item.slug, item.quantity - 1)
+                    changeItemQuantity(item, item.quantity - 1)
                   }
                   onIncrement={() =>
-                    changeItemQuantity(item.slug, item.quantity + 1)
+                    changeItemQuantity(item, item.quantity + 1)
                   }
                 />
               </div>
