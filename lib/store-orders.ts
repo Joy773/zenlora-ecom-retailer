@@ -63,6 +63,21 @@ export type AdminOrder = Omit<AdminOrderRecord, "createdAt"> & {
   createdAt: string;
 };
 
+export type AdminOrderStatus =
+  | "pending"
+  | "confirmed"
+  | "processing"
+  | "shipped"
+  | "delivered"
+  | "cancelled"
+  | "completed";
+
+export type AdminOrdersPage = {
+  orders: AdminOrder[];
+  currentPage: number;
+  totalPages: number;
+};
+
 export class OrderRequestError extends Error {
   constructor(
     message: string,
@@ -351,15 +366,32 @@ export async function createStoreOrder(input: unknown, customerId: string) {
   }
 }
 
-export async function getAdminOrders(limit = 100): Promise<AdminOrder[]> {
+export async function getAdminOrders(options: {
+  page?: string;
+  status?: AdminOrderStatus;
+  limit?: number;
+} = {}): Promise<AdminOrdersPage> {
   await connectMongoose();
-  const orders = await Order.find()
+  const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
+  const filter = options.status ? { status: options.status } : {};
+  const count = await Order.countDocuments(filter);
+  const totalPages = Math.max(1, Math.ceil(count / limit));
+  const requestedPage = Number(options.page);
+  const currentPage = Number.isSafeInteger(requestedPage)
+    ? Math.min(totalPages, Math.max(1, requestedPage))
+    : 1;
+  const orders = await Order.find(filter)
     .sort({ createdAt: -1, _id: -1 })
-    .limit(Math.min(Math.max(limit, 1), 200))
+    .skip((currentPage - 1) * limit)
+    .limit(limit)
     .lean<AdminOrderRecord[]>();
 
-  return orders.map((order) => ({
-    ...order,
-    createdAt: order.createdAt.toISOString(),
-  }));
+  return {
+    orders: orders.map((order) => ({
+      ...order,
+      createdAt: order.createdAt.toISOString(),
+    })),
+    currentPage,
+    totalPages,
+  };
 }
