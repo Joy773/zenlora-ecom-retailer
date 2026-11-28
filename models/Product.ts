@@ -1,12 +1,21 @@
 import { productSearchGrams, searchIndex } from "../lib/product-search";
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 
-function parseMoney(value: string) {
-  const cleaned = value.replace(/[^0-9.]/g, "");
-  if (!cleaned) return null;
+export function parseMoney(value: string) {
+  const normalized = value
+    .trim()
+    .replace(/^(?:৳|tk\.?|bdt)\s*/i, "");
+  if (!/^(?:\d+(?:\.\d{1,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?)$/.test(normalized)) {
+    return null;
+  }
 
+  const cleaned = normalized.replaceAll(",", "");
   const amount = Number(cleaned);
   return Number.isFinite(amount) ? amount : null;
+}
+
+export function isValidMoney(value: string) {
+  return parseMoney(value) !== null;
 }
 
 export function listingPrice(variant?: { price?: string | null; discountedPrice?: string | null }) {
@@ -35,7 +44,7 @@ const productSchema = new Schema(
     perfectFor: { type: String, default: "", trim: true },
     seoMetaTitle: { type: String, default: "", trim: true, maxlength: 60 },
     seoMetaDescription: { type: String, default: "", trim: true, maxlength: 160 },
-    seoSlug: { type: String, default: "", trim: true, lowercase: true },
+    seoSlug: { type: String, default: undefined, trim: true, lowercase: true },
     searchGrams: { type: [String], select: false },
     listingPrice: { type: Number, default: null },
     sizes: { type: [String], default: [] },
@@ -67,7 +76,10 @@ const productSchema = new Schema(
 );
 
 productSchema.index(searchIndex);
-productSchema.index({ seoSlug: 1 });
+productSchema.index(
+  { seoSlug: 1 },
+  { unique: true, partialFilterExpression: { seoSlug: { $type: "string", $gt: "" } } },
+);
 productSchema.index({ createdAt: -1, _id: -1 });
 productSchema.index({ category: 1, createdAt: -1, _id: -1 });
 
