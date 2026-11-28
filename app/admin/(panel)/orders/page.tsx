@@ -1,8 +1,36 @@
 import AdminOrdersList from "@/components/admin-orders-list";
-import { getAdminOrders } from "@/lib/store-orders";
+import Pagination from "@/components/common/pagination";
+import { getAdminOrders, type AdminOrderStatus } from "@/lib/store-orders";
 
-export default async function AdminOrdersPage() {
-  const orders = await getAdminOrders();
+type OrdersPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+function valueOf(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+const statuses: { value: "all" | AdminOrderStatus; label: string }[] = [
+  { value: "all", label: "All orders" },
+  { value: "pending", label: "Pending" },
+  { value: "completed", label: "Completed" },
+];
+
+export default async function AdminOrdersPage({ searchParams }: OrdersPageProps) {
+  const params = await searchParams;
+  const requestedStatus = valueOf(params.status);
+  const status = statuses.some((item) => item.value === requestedStatus) && requestedStatus !== "all"
+    ? requestedStatus as AdminOrderStatus
+    : undefined;
+  const page = valueOf(params.page);
+  const result = await getAdminOrders({ page, status });
+  const hrefForPage = (nextPage: number) => {
+    const next = new URLSearchParams();
+    if (status) next.set("status", status);
+    if (nextPage > 1) next.set("page", String(nextPage));
+    const query = next.toString();
+    return query ? `/admin/orders?${query}` : "/admin/orders";
+  };
 
   return (
     <section className="px-5 py-8 md:px-12 md:py-10 lg:px-16">
@@ -16,10 +44,34 @@ export default async function AdminOrdersPage() {
           </p>
         </div>
         <p className="text-sm text-foreground/55">
-          Showing the latest {orders.length} {orders.length === 1 ? "order" : "orders"}
+          Showing {result.orders.length} of the matching orders
         </p>
       </div>
-      <AdminOrdersList orders={orders} />
+      <nav className="mt-6 flex flex-wrap gap-2" aria-label="Order status filter">
+        {statuses.map((item) => {
+          const active = (status ?? "all") === item.value;
+          const href = item.value === "all"
+            ? "/admin/orders"
+            : `/admin/orders?status=${item.value}`;
+          return (
+            <a
+              key={item.value}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`rounded-full border px-4 py-2 text-sm transition ${active ? "border-accent bg-accent text-white" : "border-primary text-foreground hover:border-accent"}`}
+            >
+              {item.label}
+            </a>
+          );
+        })}
+      </nav>
+      <AdminOrdersList orders={result.orders} />
+      <Pagination
+        currentPage={result.currentPage}
+        totalPages={result.totalPages}
+        hrefForPage={hrefForPage}
+        ariaLabel="Order pagination"
+      />
     </section>
   );
 }
