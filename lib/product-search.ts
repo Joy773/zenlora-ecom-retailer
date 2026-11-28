@@ -10,7 +10,7 @@ type SearchableProduct = {
   name: string;
   brand?: string;
   description?: string;
-  seoSlug?: string;
+  seoSlug?: string | null;
   category: string;
   subcategory: string;
 };
