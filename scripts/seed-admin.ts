@@ -4,11 +4,15 @@ import { AdminUser } from "../models/AdminUser";
 
 const uri = process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017";
 const dbName = process.env.MONGODB_DB ?? "zenlora";
-const email = (process.env.ADMIN_EMAIL ?? "zenlorabd@gmail.com").toLowerCase();
-const password = process.env.ADMIN_PASSWORD ?? "ZenloraAdmin1!";
 const name = process.env.ADMIN_NAME ?? "Zenlora Admin";
 
 async function seedAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password?.trim()) {
+    throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD before running the admin seed.");
+  }
+
   try {
     await mongoose.connect(uri, { dbName });
     await AdminUser.createIndexes();
@@ -18,7 +22,7 @@ async function seedAdmin() {
     await AdminUser.updateOne(
       { email },
       {
-        $set: {
+        $setOnInsert: {
           email,
           password: passwordHash,
           name,
