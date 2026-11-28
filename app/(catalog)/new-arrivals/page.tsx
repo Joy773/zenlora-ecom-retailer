@@ -3,6 +3,11 @@ import CategoryProductGrid from "@/components/common/categoryProductGrid";
 import Searchbar from "@/components/common/searchbar";
 import { getStoreProductPage } from "@/lib/store-products";
 
+export const metadata = {
+  title: "New Arrivals",
+  description: "Discover the newest additions to the Zenlora beauty catalog.",
+};
+
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
