@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import { HiOutlineChevronLeft, HiOutlineChevronRight } from "react-icons/hi2";
 
