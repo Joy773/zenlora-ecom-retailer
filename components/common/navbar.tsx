@@ -275,7 +275,6 @@ const haircareMenu: NonNullable<NavLink["children"]> = [
         href: "/haircare?type=rebonding-kit",
         label: "Rebonding Kit",
       },
-      { href: "/haircare?type=value-pack", label: "Value Pack" },
     ],
   },
   {
@@ -283,20 +282,17 @@ const haircareMenu: NonNullable<NavLink["children"]> = [
     items: [
       { href: "/haircare?type=hair-color", label: "Hair Color" },
       { href: "/haircare?type=hair-spray", label: "Hair Spray" },
-      { href: "/haircare?type=gels-waxes", label: "Gels & Waxes" },
       { href: "/haircare?type=hair-primer", label: "Hair Primer" },
     ],
   },
   {
     title: "Tools & Accessories",
     items: [
-      { href: "/haircare?type=hair-combs", label: "Hair Combs" },
       {
         href: "/haircare?type=hair-straightener",
         label: "Hair Straightener",
       },
       { href: "/haircare?type=hair-dryer", label: "Hair Dryer" },
-      { href: "/haircare?type=hair-band", label: "Hair Band" },
     ],
   },
   {
@@ -318,10 +314,6 @@ const haircareMenu: NonNullable<NavLink["children"]> = [
       {
         href: "/haircare?concern=dry-frizzy",
         label: "Dry & Frizzy Hair",
-      },
-      {
-        href: "/haircare?concern=split-ends",
-        label: "Split Ends",
       },
       {
         href: "/haircare?concern=color-protection",
