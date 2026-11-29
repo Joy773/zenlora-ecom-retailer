@@ -1,3 +1,8 @@
+// Existing product records store a single string in this field.
+export function subcategoryList(value: string | string[]) {
+  return Array.isArray(value) ? value : [value];
+}
+
 export type Subcategory = {
   value: string;
   label: string;
