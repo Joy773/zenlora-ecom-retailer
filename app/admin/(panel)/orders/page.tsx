@@ -1,6 +1,8 @@
 import AdminOrdersList from "@/components/admin-orders-list";
 import Pagination from "@/components/common/pagination";
 import { getAdminOrders, type AdminOrderStatus } from "@/lib/store-orders";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
 type OrdersPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -16,7 +18,16 @@ const statuses: { value: "all" | AdminOrderStatus; label: string }[] = [
   { value: "completed", label: "Completed" },
 ];
 
-export default async function AdminOrdersPage({ searchParams }: OrdersPageProps) {
+export default function AdminOrdersPage({ searchParams }: OrdersPageProps) {
+  return (
+    <Suspense fallback={<p className="px-5 py-8 text-sm text-foreground/60 md:px-12 lg:px-16">Loading orders...</p>}>
+      <OrdersContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function OrdersContent({ searchParams }: OrdersPageProps) {
+  await connection();
   const params = await searchParams;
   const requestedStatus = valueOf(params.status);
   const status = statuses.some((item) => item.value === requestedStatus) && requestedStatus !== "all"
