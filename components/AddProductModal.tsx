@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HiOutlineXMark } from "react-icons/hi2";
 import { toast } from "react-toastify";
-import { mainCategories } from "@/components/admin-category";
+import { mainCategories } from "@/lib/product-categories";
 import Button from "@/components/common/button";
 
 export type ProductFormValues = {
