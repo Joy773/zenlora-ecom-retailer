@@ -1,5 +1,16 @@
 import { productSearchGrams, searchIndex } from "../lib/product-search";
+import { mainCategories } from "../lib/product-categories";
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+
+const categoryValues: string[] = mainCategories.map((category) => category.value);
+
+function isValidSubcategory(category: string, subcategory: string) {
+  return mainCategories
+    .find((item) => item.value === category)
+    ?.groups.some((group) =>
+      group.items.some((item) => `${item.param}:${item.value}` === subcategory),
+    ) ?? false;
+}
 
 export function parseMoney(value: string) {
   const normalized = value
@@ -66,8 +77,18 @@ const productSchema = new Schema(
     format: { type: String, default: "", trim: true },
     aboutBrand: { type: String, default: "", trim: true },
     shipping: { type: String, default: "", trim: true },
-    category: { type: String, required: true, trim: true },
-    subcategory: { type: String, required: true, trim: true },
+    category: { type: String, required: true, trim: true, enum: categoryValues },
+    subcategory: {
+      type: String,
+      required: true,
+      trim: true,
+      validate: {
+        validator(value: string) {
+          return isValidSubcategory(this.category, value);
+        },
+        message: "Subcategory is not valid for the selected category.",
+      },
+    },
     isNewArrival: { type: Boolean, default: false },
     isOffer: { type: Boolean, default: false },
     isBestSelling: { type: Boolean, default: false },
