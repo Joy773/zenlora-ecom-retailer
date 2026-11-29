@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { catalogListingsTag, productTag } from "@/lib/catalog-cache";
 import { productSearchFilter, searchIndex } from "@/lib/product-search";
 import { pageWindow } from "@/lib/pagination";
+import { subcategoryList } from "./product-categories";
 import mongoose from "mongoose";
 import { connectMongoose } from "@/lib/mongoose";
 import { getDiscountPercent, Product } from "@/models/Product";
@@ -43,7 +44,7 @@ export type StoreProduct = {
   aboutBrand: string;
   shipping: string;
   category: string;
-  subcategory: string;
+  subcategory: string[];
   isNewArrival: boolean;
   isOffer: boolean;
   isBestSelling: boolean;
@@ -51,7 +52,7 @@ export type StoreProduct = {
 
 type StoreProductOptions = {
   category?: string;
-  subcategory?: string;
+  subcategory?: string[];
   type?: string;
   concern?: string;
   search?: string;
@@ -90,7 +91,7 @@ type ProductRecord = {
   aboutBrand?: string;
   shipping?: string;
   category: string;
-  subcategory: string;
+  subcategory: string | string[];
   isNewArrival?: boolean;
   isOffer?: boolean;
   isBestSelling?: boolean;
@@ -156,7 +157,7 @@ function mapProduct(product: ProductRecord): StoreProduct {
     aboutBrand: firstValue(product.aboutBrand),
     shipping: firstValue(product.shipping),
     category: product.category,
-    subcategory: product.subcategory,
+    subcategory: subcategoryList(product.subcategory),
     isNewArrival: Boolean(product.isNewArrival),
     isOffer: Boolean(product.isOffer),
     isBestSelling: Boolean(product.isBestSelling),
@@ -168,7 +169,7 @@ function productFilter(options: StoreProductOptions) {
 
   if (options.category) filter.category = options.category;
   if (options.subcategory) {
-    filter.subcategory = options.subcategory;
+    filter.subcategory = { $in: options.subcategory };
   } else if (options.type) {
     filter.subcategory = `type:${options.type}`;
   } else if (options.concern) {
@@ -347,7 +348,9 @@ async function readStoreSubcategoryCounts(category: string) {
 
   const counts = await Product.aggregate<{ _id: string; count: number }>([
     { $match: { category } },
-    { $group: { _id: "$subcategory", count: { $sum: 1 } } },
+    { $unwind: "$subcategory" },
+    { $group: { _id: { product: "$_id", subcategory: "$subcategory" } } },
+    { $group: { _id: "$_id.subcategory", count: { $sum: 1 } } },
   ]);
 
   return Object.fromEntries(counts.map(({ _id, count }) => [_id, count]));
