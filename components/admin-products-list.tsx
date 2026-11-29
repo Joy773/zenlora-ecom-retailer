@@ -45,7 +45,7 @@ type SavedProduct = {
   aboutBrand: string;
   shipping: string;
   category: string;
-  subcategory: string;
+  subcategory: string[];
   isNewArrival: boolean;
   isOffer: boolean;
   isBestSelling: boolean;
@@ -140,7 +140,7 @@ export default function AdminProductsList() {
           ...product,
           image: product.images[0] ?? "",
           categoryLabel: categoryLabel(product.category),
-          subcategoryLabel: subcategoryLabel(product.category, product.subcategory),
+          subcategoryLabel: product.subcategory.map((value) => subcategoryLabel(product.category, value)).join(", "),
         })));
         setPagination({ currentPage: result.currentPage, totalPages: result.totalPages });
         setStatus("ready");
