@@ -47,9 +47,20 @@ function hasInvalidPrices(
   );
 }
 
+async function uploadVariantImages(formData: FormData, product: { id: string; name: string; seoSlug: string }) {
+  const sizes = formData.getAll("sizeImageSizes");
+  return Promise.all(formData.getAll("sizeImages").flatMap((file, index) => {
+    if (!(file instanceof File) || !file.size) return [];
+    const size = sizes[index];
+    if (typeof size !== "string") throw new Error("Missing image size");
+    return uploadProductImage(file, { ...product, size, position: index + 1 })
+      .then((url) => ({ size, url }));
+  }));
+}
+
 function sizePrices(
   formData: FormData,
-  uploadedImages: string[] = [],
+  uploadedImages: { size: string; url: string }[] = [],
 ) {
   const value = text(formData, "sizePrices");
   if (!value) return [];
@@ -72,16 +83,13 @@ function sizePrices(
         (item as { size: string }).size.trim() !== "" &&
         (item as { price: string }).price.trim() !== "",
     );
-    const sizes = formData.getAll("sizeImageSizes").filter(
-      (item): item is string => typeof item === "string",
-    );
     return variants.map((variant) => ({
       ...variant,
       inStock: typeof variant.inStock === "boolean" ? variant.inStock : flag(formData, "inStock"),
       discountPercent: getDiscountPercent(variant.price, variant.discountedPrice ?? ""),
       images: [
         ...(Array.isArray(variant.images) ? variant.images : []),
-        ...uploadedImages.filter((_, index) => sizes[index] === variant.size),
+        ...uploadedImages.filter((image) => image.size === variant.size).map((image) => image.url),
       ],
     }));
   } catch {
@@ -211,15 +219,11 @@ export async function POST(request: Request) {
     );
   }
 
-  let sizeImages: string[] = [];
+  const productId = new mongoose.Types.ObjectId();
+  let sizeImages;
 
   try {
-    const variantFiles = formData
-      .getAll("sizeImages")
-      .filter((value): value is File => value instanceof File && value.size > 0);
-    sizeImages = await Promise.all(
-      variantFiles.map((file) => uploadProductImage(file)),
-    );
+    sizeImages = await uploadVariantImages(formData, { id: productId.toString(), name, seoSlug });
   } catch (error) {
     const message =
       error instanceof Error && error.message === "Cloudinary is not configured"
@@ -231,6 +235,7 @@ export async function POST(request: Request) {
 
   try {
     const product = await Product.create({
+      _id: productId,
       name,
       quantity,
       description: text(formData, "description"),
@@ -328,15 +333,10 @@ export async function PATCH(request: Request) {
     );
   }
 
-  let uploadedSizeImages: string[] = [];
+  let uploadedSizeImages;
 
   try {
-    const variantFiles = formData
-      .getAll("sizeImages")
-      .filter((value): value is File => value instanceof File && value.size > 0);
-    uploadedSizeImages = await Promise.all(
-      variantFiles.map((file) => uploadProductImage(file)),
-    );
+    uploadedSizeImages = await uploadVariantImages(formData, { id, name, seoSlug });
   } catch (error) {
     const message =
       error instanceof Error && error.message === "Cloudinary is not configured"
