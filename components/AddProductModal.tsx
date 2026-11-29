@@ -36,7 +36,7 @@ export type ProductFormValues = {
   aboutBrand?: string;
   shipping?: string;
   category?: string;
-  subcategory?: string;
+  subcategory?: string[];
   isNewArrival?: boolean;
   isOffer?: boolean;
   isBestSelling?: boolean;
@@ -117,7 +117,7 @@ export function AddProductModal({
   const [aboutBrand, setAboutBrand] = useState("");
   const [shipping, setShipping] = useState("");
   const [category, setCategory] = useState("");
-  const [subcategory, setSubcategory] = useState("");
+  const [subcategory, setSubcategory] = useState<string[]>([]);
   const [isNewArrival, setIsNewArrival] = useState(false);
   const [isOffer, setIsOffer] = useState(false);
   const [isBestSelling, setIsBestSelling] = useState(false);
@@ -154,7 +154,7 @@ export function AddProductModal({
     setAboutBrand("");
     setShipping("");
     setCategory("");
-    setSubcategory("");
+    setSubcategory([]);
     setIsNewArrival(false);
     setIsOffer(false);
     setIsBestSelling(false);
@@ -196,7 +196,7 @@ export function AddProductModal({
       setAboutBrand(initialValues.aboutBrand ?? "");
       setShipping(initialValues.shipping ?? "");
       setCategory(initialValues.category ?? "");
-      setSubcategory(initialValues.subcategory ?? "");
+      setSubcategory(initialValues.subcategory ?? []);
       setIsNewArrival(Boolean(initialValues.isNewArrival));
       setIsOffer(Boolean(initialValues.isOffer));
       setIsBestSelling(Boolean(initialValues.isBestSelling));
@@ -221,7 +221,7 @@ export function AddProductModal({
 
   const handleCategoryChange = (value: string) => {
     setCategory(value);
-    setSubcategory("");
+    setSubcategory([]);
   };
 
   const cancelSizeEdit = () => {
@@ -311,6 +311,11 @@ export function AddProductModal({
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (!subcategory.length) {
+      setFormError("Select at least one subcategory before saving.");
+      return;
+    }
+
     if (editingSize !== null) {
       setFormError("Save or cancel the size edit before saving the product.");
       return;
@@ -357,7 +362,7 @@ export function AddProductModal({
     formData.set("aboutBrand", aboutBrand);
     formData.set("shipping", shipping);
     formData.set("category", category);
-    formData.set("subcategory", subcategory);
+    subcategory.forEach((value) => formData.append("subcategory", value));
     formData.set("isNewArrival", String(isNewArrival));
     formData.set("isOffer", String(isOffer));
     formData.set("isBestSelling", String(isBestSelling));
@@ -806,39 +811,39 @@ export function AddProductModal({
           </label>
 
           {selectedCategory ? (
-            <div className="rounded-xl border border-primary bg-white p-4">
-              <label className="flex flex-col gap-2">
-                <span className="text-[12px] font-medium tracking-wide text-foreground/70">
-                  Subcategory
-                </span>
-                <p className="text-[12px] leading-relaxed text-foreground/55">
-                  Choose a subcategory under {selectedCategory.label}.
-                </p>
-                <select
-                  name="subcategory"
-                  required
-                  value={subcategory}
-                  onChange={(event) => setSubcategory(event.target.value)}
-                  className={inputClassName}
-                >
-                  <option value="" disabled>
-                    Select subcategory
-                  </option>
-                  {selectedCategory.groups.map((group) => (
-                    <optgroup key={group.title} label={group.title}>
-                      {group.items.map((item) => (
-                        <option
-                          key={`${item.param}-${item.value}`}
-                          value={`${item.param}:${item.value}`}
-                        >
-                          {item.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <fieldset className="rounded-xl border border-primary bg-white p-4">
+              <legend className="px-1 text-sm font-medium">Subcategories</legend>
+              <p className="text-xs text-foreground/70">Select one or more under {selectedCategory.label}.</p>
+              <div className="mt-3 max-h-64 space-y-4 overflow-y-auto">
+                {selectedCategory.groups.map((group) => (
+                  <fieldset key={group.title}>
+                    <legend className="mb-1 text-sm font-medium">{group.title}</legend>
+                    <div className="grid gap-x-3 sm:grid-cols-2">
+                      {group.items.map((item) => {
+                        const value = `${item.param}:${item.value}`;
+                        return (
+                          <label key={value} className="flex cursor-pointer items-center gap-2 py-1.5 text-sm">
+                            <input
+                              type="checkbox"
+                              name="subcategory"
+                              value={value}
+                              checked={subcategory.includes(value)}
+                              onChange={() => setSubcategory((current) =>
+                                current.includes(value)
+                                  ? current.filter((entry) => entry !== value)
+                                  : [...current, value]
+                              )}
+                              className="h-4 w-4 shrink-0 accent-accent"
+                            />
+                            {item.label}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
+            </fieldset>
           ) : null}
 
           <fieldset className="rounded-xl border border-primary bg-white p-4">
