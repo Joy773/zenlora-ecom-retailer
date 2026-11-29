@@ -1,4 +1,5 @@
 import { v2 as cloudinary } from "cloudinary";
+import { randomBytes } from "node:crypto";
 
 function cloudinaryConfig() {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
@@ -18,13 +19,26 @@ function cloudinaryConfig() {
   return cloudinary;
 }
 
-export async function uploadProductImage(file: File) {
+function filenamePart(value: string, limit: number) {
+  return Array.from(value.normalize("NFKC").toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-"))
+    .slice(0, limit).join("").replace(/^-+|-+$/g, "");
+}
+
+export async function uploadProductImage(file: File, product: {
+  id: string; name: string; seoSlug: string; size: string; position: number;
+}) {
   const client = cloudinaryConfig();
   const buffer = Buffer.from(await file.arrayBuffer());
+  const slug = filenamePart(product.seoSlug, 64) || filenamePart(product.name, 64) || "product";
+  const publicId = [
+    slug, product.id, filenamePart(product.size, 24),
+    String(product.position).padStart(2, "0"), randomBytes(8).toString("hex"),
+  ].filter(Boolean).join("-");
 
   const result = await new Promise<{ secure_url: string }>((resolve, reject) => {
     const stream = client.uploader.upload_stream(
-      { folder: "zenlora/products", resource_type: "image", format: "webp" },
+      { folder: "zenlora/products", public_id: publicId, overwrite: false, resource_type: "image", format: "webp" },
       (error, uploaded) => {
         if (error || !uploaded) {
           reject(error ?? new Error("Image upload failed"));
