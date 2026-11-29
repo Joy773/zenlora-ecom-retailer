@@ -150,7 +150,6 @@ export const haircareCategoryGroups: CategoryGroup[] = [
       },
       { value: "hair-serum", label: "Hair Serum", param: "type" },
       { value: "rebonding-kit", label: "Rebonding Kit", param: "type" },
-      { value: "value-pack", label: "Value Pack", param: "type" },
     ],
   },
   {
@@ -158,21 +157,18 @@ export const haircareCategoryGroups: CategoryGroup[] = [
     options: [
       { value: "hair-color", label: "Hair Color", param: "type" },
       { value: "hair-spray", label: "Hair Spray", param: "type" },
-      { value: "gels-waxes", label: "Gels & Waxes", param: "type" },
       { value: "hair-primer", label: "Hair Primer", param: "type" },
     ],
   },
   {
     title: "Tools & Accessories",
     options: [
-      { value: "hair-combs", label: "Hair Combs", param: "type" },
       {
         value: "hair-straightener",
         label: "Hair Straightener",
         param: "type",
       },
       { value: "hair-dryer", label: "Hair Dryer", param: "type" },
-      { value: "hair-band", label: "Hair Band", param: "type" },
     ],
   },
   {
@@ -191,7 +187,6 @@ export const haircareCategoryGroups: CategoryGroup[] = [
         label: "Dry & Frizzy Hair",
         param: "concern",
       },
-      { value: "split-ends", label: "Split Ends", param: "concern" },
       {
         value: "color-protection",
         label: "Color Protection",
