@@ -79,12 +79,12 @@ const productSchema = new Schema(
     shipping: { type: String, default: "", trim: true },
     category: { type: String, required: true, trim: true, enum: categoryValues },
     subcategory: {
-      type: String,
+      type: [{ type: String, trim: true }],
       required: true,
-      trim: true,
       validate: {
-        validator(value: string) {
-          return isValidSubcategory(this.category, value);
+        validator(this: { category: string }, values: string[]) {
+          return values.length > 0 && new Set(values).size === values.length &&
+            values.every((value) => isValidSubcategory(this.category, value));
         },
         message: "Subcategory is not valid for the selected category.",
       },
