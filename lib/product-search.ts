@@ -1,4 +1,4 @@
-import { mainCategories } from "./product-categories";
+import { mainCategories, subcategoryList } from "./product-categories";
 
 function escapeRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -12,7 +12,7 @@ type SearchableProduct = {
   description?: string;
   seoSlug?: string | null;
   category: string;
-  subcategory: string;
+  subcategory: string | string[];
 };
 
 function fold(value: string) {
@@ -22,11 +22,13 @@ function fold(value: string) {
 
 export function productSearchGrams(product: SearchableProduct) {
   const category = mainCategories.find((item) => item.value === product.category);
-  const label = category?.groups.flatMap((group) => group.items)
-    .find((item) => `${item.param}:${item.value}` === product.subcategory)?.label;
+  const values = subcategoryList(product.subcategory);
+  const labels = category?.groups.flatMap((group) => group.items)
+    .filter((item) => values.includes(`${item.param}:${item.value}`))
+    .map((item) => item.label) ?? [];
   const grams = new Set<string>();
   for (const field of [product.name, product.brand, product.description, product.seoSlug,
-    product.category, product.subcategory, label]) {
+    product.category, ...values, ...labels]) {
     if (!field) continue;
     const chars = Array.from(fold(field));
     for (let i = 0; i < chars.length; i++) {
