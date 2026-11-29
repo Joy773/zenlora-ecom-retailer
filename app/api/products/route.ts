@@ -1,6 +1,7 @@
 import { invalidateCatalogProduct } from "@/lib/catalog-cache";
 import { productSearchFilter, searchIndex } from "@/lib/product-search";
 import { pageWindow } from "@/lib/pagination";
+import { subcategoryList } from "@/lib/product-categories";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { auth } from "@/admin-auth";
@@ -11,6 +12,12 @@ import { getDiscountPercent, isValidMoney, Product } from "@/models/Product";
 function text(formData: FormData, key: string) {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
+}
+
+function readSubcategories(formData: FormData) {
+  return [...new Set(formData.getAll("subcategory")
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => value.trim()).filter(Boolean))];
 }
 
 function flag(formData: FormData, key: string) {
@@ -148,7 +155,7 @@ export async function GET(request: Request) {
       aboutBrand: product.aboutBrand ?? "",
       shipping: product.shipping ?? "",
       category: product.category,
-      subcategory: product.subcategory,
+      subcategory: subcategoryList(product.subcategory),
       isNewArrival: Boolean(product.isNewArrival),
       isOffer: Boolean(product.isOffer),
       isBestSelling: Boolean(product.isBestSelling),
@@ -170,12 +177,12 @@ export async function POST(request: Request) {
   const name = text(formData, "name");
   const quantity = Number(text(formData, "quantity"));
   const category = text(formData, "category");
-  const subcategory = text(formData, "subcategory");
+  const subcategory = readSubcategories(formData);
   const seoSlug = normalizeSlug(text(formData, "seoSlug"));
   const submittedSizePrices = sizePrices(formData);
   const price = submittedSizePrices[0]?.price ?? "";
 
-  if (!name || !price || !category || !subcategory || !Number.isFinite(quantity)) {
+  if (!name || !price || !category || !subcategory.length || !Number.isFinite(quantity)) {
     return NextResponse.json(
       { error: "Name, price, quantity, category, and subcategory are required." },
       { status: 400 },
@@ -280,7 +287,7 @@ export async function PATCH(request: Request) {
   const name = text(formData, "name");
   const quantity = Number(text(formData, "quantity"));
   const category = text(formData, "category");
-  const subcategory = text(formData, "subcategory");
+  const subcategory = readSubcategories(formData);
   const seoSlug = normalizeSlug(text(formData, "seoSlug"));
   const submittedSizePrices = sizePrices(formData);
   const price = submittedSizePrices[0]?.price ?? "";
@@ -292,7 +299,7 @@ export async function PATCH(request: Request) {
     );
   }
 
-  if (!name || !price || !category || !subcategory || !Number.isFinite(quantity)) {
+  if (!name || !price || !category || !subcategory.length || !Number.isFinite(quantity)) {
     return NextResponse.json(
       { error: "Name, price, quantity, category, and subcategory are required." },
       { status: 400 },
