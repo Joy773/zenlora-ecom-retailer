@@ -23,7 +23,7 @@ const discoverLinks = [
 
 const helpLinks = [
   { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" },
+  { href: "/Contact", label: "Contact" },
   { href: "/cart", label: "Cart" },
   { href: "/skincare", label: "Shop All" },
   { href: "/privacy-policy", label: "Privacy & Policy" },
