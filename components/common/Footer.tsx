@@ -1,5 +1,6 @@
 import { Montserrat } from "next/font/google";
 import Link from "next/link";
+import { FaFacebookF, FaInstagram } from "react-icons/fa6";
 
 const montserrat = Montserrat({
   weight: ["700", "800"],
@@ -26,7 +27,7 @@ const helpLinks = [
   { href: "/Contact", label: "Contact" },
   { href: "/cart", label: "Cart" },
   { href: "/skincare", label: "Shop All" },
-  { href: "/privacy-policy", label: "Privacy & Policy" },
+  { href: "/Privacy-Policy", label: "Privacy & Policy" },
 ];
 
 export default function Footer() {
@@ -44,6 +45,26 @@ export default function Footer() {
             Thoughtful skincare and beauty for calm, balanced routines
             curated for Bangladesh.
           </p>
+          <div className="mt-5 flex items-center gap-3">
+            <Link
+              href="https://www.facebook.com/Zenlora321"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Visit Zenlora on Facebook"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-foreground/20 text-foreground transition-colors hover:border-accent hover:bg-accent hover:text-white"
+            >
+              <FaFacebookF className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link
+              href="https://www.instagram.com/zenlora9"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Visit Zenlora on Instagram"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-foreground/20 text-foreground transition-colors hover:border-accent hover:bg-accent hover:text-white"
+            >
+              <FaInstagram className="h-4 w-4" aria-hidden />
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-8 md:contents">
