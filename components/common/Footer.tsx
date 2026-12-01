@@ -15,19 +15,13 @@ const shopLinks = [
   { href: "/makeup", label: "Beauty Accessories" },
 ];
 
-const discoverLinks = [
-  { href: "/brands", label: "Brands" },
-  { href: "/skincare?flag=best-selling", label: "Best Sellers" },
-  { href: "/new-arrivals", label: "New Arrivals" },
-  { href: "/offers", label: "Offers" },
-];
-
 const helpLinks = [
-  { href: "/about", label: "About" },
   { href: "/Contact", label: "Contact" },
   { href: "/cart", label: "Cart" },
   { href: "/skincare", label: "Shop All" },
   { href: "/Privacy-Policy", label: "Privacy & Policy" },
+  { href: "/Refund-Exchange", label: "Refund & Exchange" },
+  { href: "/Terms-Conditions", label: "Terms & Conditions" },
 ];
 
 export default function Footer() {
@@ -88,10 +82,10 @@ export default function Footer() {
 
           <div>
             <p className="text-[13px] font-bold tracking-wide text-foreground">
-              Discover
+              Help
             </p>
             <ul className="mt-4 flex flex-col gap-3 text-[13px]">
-              {discoverLinks.map((link) => (
+              {helpLinks.map((link) => (
                 <li key={link.label}>
                   <Link
                     href={link.href}
@@ -107,20 +101,22 @@ export default function Footer() {
 
         <div>
           <p className="text-[13px] font-bold tracking-wide text-foreground">
-            Help
+            Support
           </p>
-          <ul className="mt-4 flex flex-col gap-3 text-[13px]">
-            {helpLinks.map((link) => (
-              <li key={link.label}>
-                <Link
-                  href={link.href}
-                  className="text-foreground/70 transition-colors hover:text-accent"
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-4 flex flex-col gap-3 text-[13px] text-foreground/70">
+            <a
+              href="mailto:zenlorabd@gmail.com"
+              className="transition-colors hover:text-accent"
+            >
+              zenlorabd@gmail.com
+            </a>
+            <a
+              href="tel:+8801355333681"
+              className="transition-colors hover:text-accent"
+            >
+              Call us: +880 1355 333 681
+            </a>
+          </div>
         </div>
       </div>
 
