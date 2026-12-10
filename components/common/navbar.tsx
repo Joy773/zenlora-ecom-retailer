@@ -3,7 +3,7 @@
 import { Montserrat } from "next/font/google";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import {
   HiOutlineArrowRightOnRectangle,
@@ -415,6 +415,8 @@ export default function Navbar() {
   const { status: sessionStatus } = useSession();
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchPanelRef = useRef<HTMLDivElement>(null);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
   // Keep a pending verification challenge when the shopper closes and reopens the dialog.
   const [accountOpen, setAccountOpen] = useState<boolean | null>(null);
   const [expandedMobile, setExpandedMobile] = useState<string | null>(null);
@@ -423,6 +425,21 @@ export default function Navbar() {
     setOpen(false);
     setExpandedMobile(null);
   };
+
+  useEffect(() => {
+    if (!searchOpen) return;
+
+    function handleOutsideClick(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && !searchPanelRef.current?.contains(target) &&
+          !searchButtonRef.current?.contains(target)) {
+        setSearchOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+    return () => document.removeEventListener("pointerdown", handleOutsideClick);
+  }, [searchOpen]);
 
   return (
     <header className="relative z-40 border-b border-primary bg-white">
@@ -518,6 +535,7 @@ export default function Navbar() {
           )}
           <button
             type="button"
+            ref={searchButtonRef}
             onClick={() => setSearchOpen((value) => !value)}
             aria-expanded={searchOpen}
             aria-label="Search products"
@@ -547,8 +565,8 @@ export default function Navbar() {
       </nav>
 
       {searchOpen ? (
-        <div className="absolute top-full left-1/2 z-50 w-[min(calc(100%-2rem),28rem)] -translate-x-1/2 border border-primary bg-white p-4 shadow-lg">
-          <Searchbar showResults />
+        <div ref={searchPanelRef} className="absolute top-full left-1/2 z-50 w-[min(calc(100%-2rem),28rem)] -translate-x-1/2 border border-primary bg-white p-4 shadow-lg">
+          <Searchbar showResults onResultSelect={() => setSearchOpen(false)} />
         </div>
       ) : null}
 
