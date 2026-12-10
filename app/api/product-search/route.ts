@@ -11,7 +11,9 @@ export async function GET(request: Request) {
   return NextResponse.json({
     products: products.map((product) => ({
       name: product.name,
-      href: product.href,
+      // Search results need a stable route even if a product's stored SEO slug
+      // is stale or malformed. The detail page also resolves by Mongo ID.
+      href: `/product/${encodeURIComponent(product.id)}`,
       image: product.image,
       price: product.price,
     })),
