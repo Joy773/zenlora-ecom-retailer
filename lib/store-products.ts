@@ -403,7 +403,9 @@ export async function getStoreProductBySlug(
   cacheLife("minutes");
   await connectMongoose();
 
-  const normalizedSlug = decodeURIComponent(slug).trim();
+  // App Router params are already decoded. Decoding again can throw on literal
+  // percent signs in a stored SEO slug or change the slug before lookup.
+  const normalizedSlug = slug.trim();
   const product = mongoose.isValidObjectId(normalizedSlug)
     ? await Product.findOne({
         $or: [{ seoSlug: normalizedSlug }, { _id: normalizedSlug }],
