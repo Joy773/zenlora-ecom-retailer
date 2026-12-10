@@ -11,10 +11,12 @@ export default function Searchbar({
   placeholder = "Search products",
   basePath = "/skincare",
   showResults = false,
+  onResultSelect,
 }: {
   placeholder?: string;
   basePath?: string;
   showResults?: boolean;
+  onResultSelect?: () => void;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -108,6 +110,7 @@ export default function Searchbar({
               <Link
                 key={result.href}
                 href={result.href}
+                onClick={onResultSelect}
                 className="flex items-center gap-3 border-b border-primary/60 px-3 py-2.5 last:border-b-0 hover:bg-primary/30"
               >
                 <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#f2f2f0]">
