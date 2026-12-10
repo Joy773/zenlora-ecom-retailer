@@ -128,7 +128,12 @@ export async function registerCustomer(
     return { error: "Passwords do not match." };
   }
 
+  if (!emailVerificationIsConfigured()) {
+    return { error: "Email verification is temporarily unavailable." };
+  }
+
   const customerId = new mongoose.Types.ObjectId();
+  const { code, ...emailVerification } = createVerificationChallenge(customerId);
 
   try {
     await connectMongoose();
@@ -139,6 +144,7 @@ export async function registerCustomer(
       email,
       passwordHash,
       isVerified: false,
+      emailVerification,
     });
   } catch (error) {
     if (isDuplicateEmailError(error)) {
@@ -150,25 +156,10 @@ export async function registerCustomer(
     return { error: "We could not create your account. Please try again." };
   }
 
-  try {
-    const redirectTo = field(formData, "redirectTo");
-    await signIn("customer-credentials", {
-      email,
-      password,
-      redirectTo:
-        redirectTo === "/cart" ? "/cart?auth=signup" : "/?auth=signup",
-    });
-  } catch (error) {
-    if (error instanceof AuthError) {
-      return {
-        error: "Your account was created, but we could not log you in. Please log in to continue.",
-      };
-    }
-
-    throw error;
-  }
-
-  return {};
+  const delivery = await sendVerificationCode(email, code);
+  return verificationState(email, emailVerification.challengeId, delivery.sent
+    ? { success: "Check your email for the six-digit code." }
+    : { error: "We could not send the code. Request another in 60 seconds." });
 }
 
 export async function verifyCustomerEmail(
@@ -298,7 +289,7 @@ export async function resendVerificationCode(
     const customer = await Customer.findOne({
       email,
       isVerified: false,
-      emailVerification: { $exists: true },
+      "emailVerification.challengeId": field(formData, "challengeId"),
     }).select("emailVerification.challengeId emailVerification.lastSentAt");
 
     if (!customer?.emailVerification) {
