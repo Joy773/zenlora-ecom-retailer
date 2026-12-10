@@ -360,6 +360,7 @@ export default function LoginSignupModal({
             </form>
             <form action={authFormAction} className="text-center">
               <input type="hidden" name="intent" value="resend" />
+              <input type="hidden" name="challengeId" value={verificationChallengeId} />
               <input type="hidden" name="email" value={verificationEmail} />
               <button
                 type="submit"
