@@ -662,7 +662,7 @@ export default function Navbar() {
             })}
           </ul>
           <div className="pt-5">
-            <ShopNowButton />
+            <ShopNowButton onClick={closeMenu} />
           </div>
         </div>
       ) : null}
