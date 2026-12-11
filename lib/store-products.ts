@@ -370,7 +370,8 @@ export function getStoreSubcategoryCounts(category: string) {
 async function readStoreProductPage(options: StoreProductOptions, page?: string) {
   await connectMongoose();
   const filter = productFilter(options);
-  const size = 9;
+  // Twelve fills complete rows in both the two-column and three-column grids.
+  const size = 12;
   const count = Product.countDocuments(filter);
   if (filter.searchGrams) count.hint(searchIndex);
   const { currentPage, totalPages, offset } = pageWindow(await count, size, page);
