@@ -45,9 +45,9 @@ export default function Button({
   );
 }
 
-export function ShopNowButton() {
+export function ShopNowButton({ onClick }: { onClick?: () => void }) {
   return (
-    <Button href="/skincare" variant="accent">
+    <Button href="/skincare" variant="accent" onClick={onClick}>
       Shop Now
     </Button>
   );
