@@ -46,7 +46,7 @@ export default function CategoryProductGrid({
   };
 
   return (
-    <div className="min-w-0">
+    <div className="h-full min-w-0">
       <ul className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 md:gap-8">
         {products.map((product) => (
           <li key={product.href} className="h-full">
@@ -106,9 +106,21 @@ export default function CategoryProductGrid({
       </ul>
 
       {products.length === 0 ? (
-        <p className="py-16 text-center text-[13px] text-foreground/60">
-          No products found.
-        </p>
+        <div className="flex h-full min-h-72 flex-col items-center justify-center px-6 py-12 text-center sm:px-12">
+          <span className="mb-5 h-px w-12 bg-accent" aria-hidden="true" />
+          <h2 className="font-serif text-3xl italic text-foreground sm:text-4xl">
+            More to discover soon
+          </h2>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-foreground/65">
+            We&apos;re adding more products. If you can&apos;t find what you&apos;re looking for, we&apos;d love to help.
+          </p>
+          <Link
+            href="/Contact"
+            className="mt-7 inline-flex items-center justify-center rounded-full bg-accent px-7 py-3 text-sm font-medium text-white transition-colors hover:bg-accent/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+          >
+            Contact us
+          </Link>
+        </div>
       ) : (
         <Pagination
           currentPage={currentPage}
