@@ -31,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className={`${inter.className} flex min-h-full flex-col`}>
         <Providers>
-          <Suspense fallback={<main className="flex-1">{children}</main>}>
+          <Suspense fallback={null}>
             <SiteShell>{children}</SiteShell>
           </Suspense>
         </Providers>
