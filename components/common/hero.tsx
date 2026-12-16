@@ -9,21 +9,19 @@ export default function Hero() {
   return (
     <section
       aria-label="Zenlora skincare feature"
-      className="relative min-h-[32rem] overflow-hidden bg-[#9A7256] md:aspect-video md:min-h-0"
+      className="relative aspect-[2416/3430] w-full max-h-[calc(100svh-var(--site-header-height,4.5625rem))] bg-[#9A7256] md:aspect-video"
     >
-      <div className="absolute inset-0 hidden md:block">
-        <Image
-          src={desktopHero.src}
-          alt={desktopHero.alt}
-          fill
-          className="object-cover"
-          preload
-          sizes="100vw"
-        />
-      </div>
+      <Image
+        src={desktopHero.src}
+        alt={desktopHero.alt}
+        fill
+        className="hidden object-cover object-[center_20%] md:block"
+        preload
+        sizes="100vw"
+      />
 
       <video
-        className="absolute inset-0 h-full w-full object-cover md:hidden"
+        className="absolute inset-0 h-full w-full object-contain md:hidden"
         autoPlay
         loop
         muted
