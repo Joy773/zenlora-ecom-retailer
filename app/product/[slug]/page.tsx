@@ -1,3 +1,4 @@
+import { publicPageMetadata } from "@/lib/social-metadata";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { listingPrice } from "@/models/Product";
@@ -18,11 +19,12 @@ export const instant = false;
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const product = await getStoreProductBySlug((await params).slug);
   if (!product) notFound();
-  return {
+  return publicPageMetadata({
+    path: product.href,
+    product,
     title: product.seoMetaTitle || product.name,
     description: product.seoMetaDescription || product.description || `Shop ${product.name} at Zenlora.`,
-    alternates: { canonical: product.href },
-  };
+  });
 }
 
 export default function ProductPage(props: ProductPageProps) {
