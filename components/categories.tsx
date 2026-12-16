@@ -3,37 +3,37 @@ import Link from "next/link";
 
 const categories = [
   {
-    href: "/skincare?type=cleanser",
+    href: "/skincare/cleanser",
     name: "Cleansers",
     image: "/categories/cleanser-anua.png",
     alt: "Anua Heartleaf and BHA pore deep cleansing foam",
   },
   {
-    href: "/skincare?type=toners-astringents",
+    href: "/skincare/toner",
     name: "Toners",
     image: "/categories/toner-provided.png",
     alt: "Purito oat seed water clarifying facial toner",
   },
   {
-    href: "/skincare?type=serum-oils",
+    href: "/skincare/serum",
     name: "Serum / Oils",
     image: "/categories/serum-provided.png",
     alt: "The Ordinary rose hip seed oil dropper bottle",
   },
   {
-    href: "/skincare?type=moisturizers",
+    href: "/skincare/moisturizer",
     name: "Moisturizers",
     image: "/categories/moisturizer-provided.png",
     alt: "CeraVe daily moisturizing lotion with cream",
   },
   {
-    href: "/skincare?type=sunscreen",
+    href: "/skincare/sunscreen",
     name: "Sunscreen",
     image: "/categories/sunscreen-provided.png",
     alt: "Aveeno Protect and Hydrate SPF 60 sunscreen",
   },
   {
-    href: "/skincare?type=masks-peels",
+    href: "/skincare/masks-peels",
     name: "Masks",
     image: "/categories/mask-provided.png",
     alt: "Medicube Zero Pore blackhead mud mask",
