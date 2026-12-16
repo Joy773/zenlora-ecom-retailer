@@ -203,7 +203,7 @@ export function CategoryListing({
             <h1 className="font-serif text-4xl font-normal italic leading-none text-foreground sm:text-5xl md:text-[3.5rem]">
               {title}
             </h1>
-            <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-foreground/60 sm:mt-5 md:whitespace-nowrap">
+            <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-foreground/60 sm:mt-5">
               {description}
             </p>
           </div>
@@ -229,69 +229,6 @@ export function CategoryListing({
   );
 }
 
-export function SkincareProducts({
-  toolbar,
-  sidebar,
-  children,
-}: {
-  toolbar?: React.ReactNode;
-  sidebar?: React.ReactNode;
-  children?: React.ReactNode;
-}) {
-  return (
-    <CategoryListing
-      title="Skincare"
-      description="Cleansers, moisturizers, serums, and sun care for calm, balanced routines."
-      toolbar={toolbar}
-      sidebar={sidebar}
-    >
-      {children}
-    </CategoryListing>
-  );
-}
-
-export function HaircareProducts({
-  toolbar,
-  sidebar,
-  children,
-}: {
-  toolbar?: React.ReactNode;
-  sidebar?: React.ReactNode;
-  children?: React.ReactNode;
-}) {
-  return (
-    <CategoryListing
-      title="Haircare"
-      description="Shampoo, oils, serums, and styling care for soft, healthy hair."
-      toolbar={toolbar}
-      sidebar={sidebar}
-    >
-      {children}
-    </CategoryListing>
-  );
-}
-
-export function MakeupProducts({
-  toolbar,
-  sidebar,
-  children,
-}: {
-  toolbar?: React.ReactNode;
-  sidebar?: React.ReactNode;
-  children?: React.ReactNode;
-}) {
-  return (
-    <CategoryListing
-      title="Makeup"
-      description="Face, eyes, lips, and tools for everyday color and finish."
-      toolbar={toolbar}
-      sidebar={sidebar}
-    >
-      {children}
-    </CategoryListing>
-  );
-}
-
 export default async function AllProducts() {
   const [sunscreenProducts, serumProducts, featuredProducts] =
     await Promise.all([
@@ -313,7 +250,7 @@ export default async function AllProducts() {
       <SplitCategory
         title="Sunscreen"
         description="Lightweight, broad-spectrum formulas designed to protect, hydrate, and wear all day. Without a white cast."
-        shopHref="/skincare?type=sunscreen"
+        shopHref="/skincare/sunscreen"
         shopLabel="Shop All Sunscreen"
         products={sunscreenProducts}
         portrait={{
@@ -327,7 +264,7 @@ export default async function AllProducts() {
       <SplitCategory
         title="Serum / Oils"
         description="Concentrated treatments designed to brighten, repair, and plump. A few drops at a time."
-        shopHref="/skincare?type=serum-oils"
+        shopHref="/skincare/serum"
         shopLabel="Shop All Serum / Oils"
         products={serumProducts}
         portrait={{
