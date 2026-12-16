@@ -4,7 +4,7 @@ import { createHmac, randomInt, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import { AuthError } from "next-auth";
-import { signIn, signOut } from "@/auth";
+import { auth, signIn, signOut } from "@/auth";
 import { sendVerificationCode } from "@/lib/email/send-verification-code";
 import { connectMongoose } from "@/lib/mongoose";
 import { Customer } from "@/models/Customer";
@@ -371,7 +371,7 @@ export async function loginCustomer(
   try {
     await connectMongoose();
     const customer = await Customer.findOne({ email }).select(
-      "+passwordHash emailVerification.challengeId",
+      "+passwordHash",
     );
 
     if (!customer) {
@@ -387,14 +387,6 @@ export async function loginCustomer(
 
     if (!passwordMatches) {
       return { error: "Invalid email or password." };
-    }
-
-    if (customer.emailVerification) {
-      return verificationState(
-        email,
-        customer.emailVerification.challengeId,
-        { success: "Verify your email to finish creating your account." },
-      );
     }
   } catch {
     return { error: "We could not log you in. Please try again." };
@@ -451,4 +443,86 @@ export async function customerAuth(
 export async function logoutCustomer(_formData: FormData) {
   void _formData;
   await signOut({ redirectTo: "/?auth=logout" });
+}
+
+export async function getCustomerVerificationStatus() {
+  const session = await auth();
+  if (!session?.user || session.user.role !== "customer") return null;
+
+  await connectMongoose();
+  const customer = await Customer.findById(session.user.id).select("isVerified");
+  return customer ? { isVerified: customer.isVerified === true } : null;
+}
+
+// The navbar flow always uses the signed-in customer's identity.
+export async function verifySignedInCustomer(
+  previousState: CustomerAuthState,
+  formData: FormData,
+): Promise<CustomerAuthState> {
+  const session = await auth();
+  if (!session?.user || session.user.role !== "customer") {
+    return { error: "Log in to verify your account." };
+  }
+
+  try {
+    await connectMongoose();
+    const customer = await Customer.findById(session.user.id).select(
+      "email isVerified emailVerification",
+    );
+    if (!customer) return { error: "Your account could not be found." };
+    if (customer.isVerified) {
+      return { verified: true, success: "Your email is verified." };
+    }
+
+    const intent = field(formData, "intent");
+    const trustedData = new FormData();
+    trustedData.set("email", customer.email);
+    trustedData.set("challengeId", field(formData, "challengeId"));
+    if (intent === "verify") {
+      trustedData.set("code", field(formData, "code"));
+      const result = await verifyCustomerEmail(previousState, trustedData);
+      return result.verified
+        ? { ...result, success: "Your email has been verified." }
+        : result;
+    }
+    if (intent === "resend") {
+      return resendVerificationCode(previousState, trustedData);
+    }
+    if (intent !== "start") return { error: "Choose a verification action." };
+    if (!emailVerificationIsConfigured()) {
+      return { error: "Email verification is temporarily unavailable." };
+    }
+
+    const current = customer.emailVerification;
+    if (current) {
+      if (current.lastSentAt.getTime() > Date.now() - VERIFICATION_RESEND_COOLDOWN_MS) {
+        return verificationState(customer.email, current.challengeId, {
+          success: "Use the code sent to your email. You can resend it after 60 seconds.",
+        });
+      }
+      trustedData.set("challengeId", current.challengeId);
+      return resendVerificationCode(previousState, trustedData);
+    }
+
+    const { code, ...emailVerification } = createVerificationChallenge(customer._id);
+    const reserved = await Customer.updateOne(
+      { _id: customer._id, isVerified: { $ne: true }, emailVerification: { $exists: false } },
+      { $set: { isVerified: false, emailVerification } },
+    );
+    if (reserved.modifiedCount !== 1) {
+      return { error: "Your account changed. Please try again." };
+    }
+    const delivery = await sendVerificationCode(customer.email, code);
+    if (!delivery.sent) {
+      await Customer.updateOne(
+        { _id: customer._id, "emailVerification.challengeId": emailVerification.challengeId },
+        { $set: { "emailVerification.lastSentAt": new Date(0) } },
+      );
+    }
+    return verificationState(customer.email, emailVerification.challengeId, delivery.sent
+      ? { success: "Check your email for the six-digit code." }
+      : { error: "We could not send the code. Please resend it." });
+  } catch {
+    return { ...previousState, success: undefined, error: "We could not verify your account. Please try again." };
+  }
 }

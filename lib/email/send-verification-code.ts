@@ -6,6 +6,27 @@ type VerificationEmailResult =
   | { sent: true }
   | { sent: false; error: string };
 
+function reportDeliveryFailure(error: unknown) {
+  if (process.env.NODE_ENV === "production") return;
+
+  const failure = error as {
+    name?: string;
+    message?: string;
+    statusCode?: number;
+    cause?: { code?: string };
+  } | null;
+  const message = String(failure?.message ?? "Email delivery failed.")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+    .replace(/re_[A-Za-z0-9_-]+/g, "[redacted]");
+
+  console.error("[verification-email] Delivery failed", {
+    name: failure?.name,
+    statusCode: failure?.statusCode,
+    message,
+    connectionCode: failure?.cause?.code,
+  });
+}
+
 export async function sendVerificationCode(
   email: string,
   code: string,
@@ -31,11 +52,13 @@ export async function sendVerificationCode(
     });
 
     if (error) {
+      reportDeliveryFailure(error);
       return { sent: false, error: error.message };
     }
 
     return { sent: true };
   } catch (error) {
+    reportDeliveryFailure(error);
     return {
       sent: false,
       error: error instanceof Error ? error.message : "Email delivery failed.",

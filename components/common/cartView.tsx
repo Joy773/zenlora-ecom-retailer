@@ -12,6 +12,8 @@ import { formatPrice } from "@/lib/format-price";
 import Button from "./button";
 import ConfirmOderModal from "@/components/confirmOderModal";
 import LoginSignupModal from "@/components/common/login&signup-modal";
+import VerifyNowModal from "./VerifyNowModal";
+import { getCustomerVerificationStatus } from "@/lib/customer-auth";
 import { QuantityStepper } from "./productCartActions";
 
 const checkoutResumeKey = "zenlora:checkout-resume";
@@ -61,6 +63,13 @@ export default function CartView() {
     zipCode: "",
   });
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const closeVerification = useCallback(() => setVerifyOpen(false), []);
+  const handleVerified = useCallback(() => {
+    window.dispatchEvent(new Event("zenlora:customer-verified"));
+    setVerifyOpen(false);
+    setCheckoutOpen(true);
+  }, []);
   const [signInOpen, setSignInOpen] = useState(false);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const closeCheckout = useCallback(() => setCheckoutOpen(false), []);
@@ -72,6 +81,15 @@ export default function CartView() {
   }, []);
   const city = deliveryDetails.city;
   const deliveryFee = getDeliveryFee(city);
+
+  const requestSignIn = useCallback(() => {
+    try {
+      sessionStorage.setItem(checkoutIntentKey, "true");
+    } catch {
+      toast.error("Unable to resume checkout after sign-in. Please try again.");
+    }
+    setSignInOpen(true);
+  }, []);
 
   const closeSignIn = useCallback(() => {
     try {
@@ -177,22 +195,17 @@ export default function CartView() {
     if (sessionStatus === "loading") return;
 
     if (session?.user.role === "customer") {
-      if (!orderRequestId.current) {
-        orderRequestId.current = crypto.randomUUID();
-        saveCheckoutRequestId(orderRequestId.current);
-      }
       setCheckoutOpen(true);
       return;
     }
 
     try {
       sessionStorage.setItem(checkoutResumeKey, JSON.stringify(deliveryDetails));
-      sessionStorage.setItem(checkoutIntentKey, "true");
     } catch {
       toast.error("Unable to resume checkout after sign-in. Please try again.");
       return;
     }
-    setSignInOpen(true);
+    requestSignIn();
   };
 
   const handleConfirmOrder = async () => {
@@ -204,6 +217,14 @@ export default function CartView() {
     }
     setIsSubmittingOrder(true);
     try {
+      const status = await getCustomerVerificationStatus();
+      if (!status?.isVerified) {
+        setCheckoutOpen(false);
+        if (status) setVerifyOpen(true);
+        else requestSignIn();
+        return;
+      }
+
       const response = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -224,6 +245,12 @@ export default function CartView() {
         error?: unknown;
       };
 
+      if (response.status === 401 || response.status === 403) {
+        setCheckoutOpen(false);
+        if (response.status === 401) requestSignIn();
+        else setVerifyOpen(true);
+        return;
+      }
       if (!response.ok) {
         throw new Error(
           typeof result.error === "string"
@@ -489,6 +516,13 @@ export default function CartView() {
           </Button>
         </aside>
       </div>
+      {verifyOpen ? (
+        <VerifyNowModal
+          open
+          onClose={closeVerification}
+          onVerified={handleVerified}
+        />
+      ) : null}
       {checkoutOpen ? (
         <ConfirmOderModal
           subtotal={subtotal}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
 import { HiOutlineXMark } from "react-icons/hi2";
 import { toast } from "react-toastify";
+import VerifyNowModal from "./VerifyNowModal";
 import {
   customerAuth,
   type CustomerAuthState,
@@ -33,6 +34,11 @@ export default function LoginSignupModal({
   );
   const titleId = useId();
   const firstInputRef = useRef<HTMLInputElement>(null);
+  const backToLogin = useCallback(() => setView("login"), []);
+  const handleVerified = useCallback(() => {
+    toast.success("Email verified. Log in to continue.");
+    setView("login");
+  }, []);
 
   useEffect(() => {
     if (authState.action === "login" && authState.error) {
@@ -51,7 +57,7 @@ export default function LoginSignupModal({
   }, [authState]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || view === "verify") return;
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -66,10 +72,10 @@ export default function LoginSignupModal({
       document.body.style.overflow = "";
       previouslyFocused?.focus();
     };
-  }, [open, onClose]);
+  }, [open, onClose, view]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || view === "verify") return;
 
     const focusFrame = window.requestAnimationFrame(() => {
       firstInputRef.current?.focus();
@@ -77,6 +83,18 @@ export default function LoginSignupModal({
 
     return () => window.cancelAnimationFrame(focusFrame);
   }, [open, view]);
+
+  if (view === "verify") {
+    return (
+      <VerifyNowModal
+        open={open}
+        onClose={onClose}
+        initialState={authState}
+        onVerified={handleVerified}
+        onBackToLogin={backToLogin}
+      />
+    );
+  }
 
   if (!open) return null;
 
@@ -86,15 +104,9 @@ export default function LoginSignupModal({
 
   const activeView = view;
   const verificationEmail = authState.verificationEmail ?? "";
-  const verificationChallengeId = authState.verificationChallengeId ?? "";
   const loginEmail = verificationEmail;
 
-  const title =
-    activeView === "login"
-      ? "Welcome back"
-      : activeView === "signup"
-        ? "Create an account"
-        : "Verify your email";
+  const title = activeView === "login" ? "Welcome back" : "Create an account";
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center px-4 py-6">
@@ -133,40 +145,38 @@ export default function LoginSignupModal({
           </button>
         </div>
 
-        {activeView !== "verify" ? (
-          <div
-            role="tablist"
-            aria-label="Account options"
-            className="mt-7 grid grid-cols-2 border-b border-primary"
-          >
-            {(["login", "signup"] as const).map((option) => {
-              const selected = activeView === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => switchView(option)}
-                  className={`border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${
-                    selected
-                      ? "border-accent text-accent"
-                      : "border-transparent text-foreground/55 hover:text-foreground"
-                  }`}
-                >
-                  {option === "login" ? "Log in" : "Sign up"}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
+        <div
+          role="tablist"
+          aria-label="Account options"
+          className="mt-7 grid grid-cols-2 border-b border-primary"
+        >
+          {(["login", "signup"] as const).map((option) => {
+            const selected = activeView === option;
+            return (
+              <button
+                key={option}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => switchView(option)}
+                className={`border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${
+                  selected
+                    ? "border-accent text-accent"
+                    : "border-transparent text-foreground/55 hover:text-foreground"
+                }`}
+              >
+                {option === "login" ? "Log in" : "Sign up"}
+              </button>
+            );
+          })}
+        </div>
 
         {activeView === "login" ? (
           <form action={authFormAction} className="mt-7 flex flex-col gap-5">
             <input type="hidden" name="intent" value="login" />
             <input type="hidden" name="redirectTo" value={redirectTo} />
             {authState.verified && authState.success ? (
-              <p className="text-xs text-emerald-700" role="status">
+              <p className="text-xs text-accent" role="status">
                 {authState.success}
               </p>
             ) : null}
@@ -299,86 +309,7 @@ export default function LoginSignupModal({
               </button>
             </p>
           </form>
-        ) : (
-          <div className="mt-7 flex flex-col gap-5">
-            <p className="text-sm text-foreground/70">
-              Enter the six-digit code sent to{" "}
-              <span className="font-semibold text-foreground">
-                {verificationEmail}
-              </span>
-              .
-            </p>
-            <form action={authFormAction} className="flex flex-col gap-5">
-              <input type="hidden" name="intent" value="verify" />
-              <input type="hidden" name="email" value={verificationEmail} />
-              <input
-                type="hidden"
-                name="challengeId"
-                value={verificationChallengeId}
-              />
-              <label className="flex flex-col gap-2">
-                <span className="text-xs font-medium text-foreground/70">
-                  Verification code
-                </span>
-                <input
-                  ref={firstInputRef}
-                  type="text"
-                  name="code"
-                  autoComplete="one-time-code"
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  required
-                  className={`${inputClassName} text-center text-xl font-semibold tracking-[0.35em]`}
-                  placeholder="000000"
-                  onInput={(event) => {
-                    event.currentTarget.value = event.currentTarget.value
-                      .replace(/\D/g, "")
-                      .slice(0, 6);
-                  }}
-                />
-              </label>
-              {authState.error || authState.success ? (
-                <p
-                  className={`text-xs ${
-                    authState.error
-                      ? "text-red-600"
-                      : "text-emerald-700"
-                  }`}
-                  role={authState.error ? "alert" : "status"}
-                >
-                  {authState.error ?? authState.success}
-                </p>
-              ) : null}
-              <button
-                type="submit"
-                disabled={isAuthPending}
-                className="rounded-full bg-accent px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isAuthPending ? "Verifying..." : "Verify email"}
-              </button>
-            </form>
-            <form action={authFormAction} className="text-center">
-              <input type="hidden" name="intent" value="resend" />
-              <input type="hidden" name="challengeId" value={verificationChallengeId} />
-              <input type="hidden" name="email" value={verificationEmail} />
-              <button
-                type="submit"
-                disabled={isAuthPending}
-                className="text-xs font-semibold text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isAuthPending ? "Sending..." : "Resend code"}
-              </button>
-            </form>
-            <button
-              type="button"
-              onClick={() => switchView("login")}
-              className="text-center text-xs text-foreground/55 hover:text-foreground"
-            >
-              Back to login
-            </button>
-          </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

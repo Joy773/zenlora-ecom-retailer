@@ -47,10 +47,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
 
-        if (customer.emailVerification) {
-          return null;
-        }
-
         return {
           id: customer._id.toString(),
           email: customer.email,

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { getDeliveryFee } from "@/lib/delivery";
 import { connectMongoose } from "@/lib/mongoose";
+import { Customer } from "@/models/Customer";
 import { Order } from "@/models/Order";
 import { listingPrice, Product } from "@/models/Product";
 
@@ -217,6 +218,12 @@ export async function createStoreOrder(input: unknown, customerId: string) {
     )
     .digest("hex");
   await connectMongoose();
+
+  const customer = await Customer.findById(customerId).select("isVerified").lean();
+  if (!customer) throw new OrderRequestError("Sign in to place an order.", 401);
+  if (customer.isVerified !== true) {
+    throw new OrderRequestError("Verify your email to place an order.", 403);
+  }
 
   const existing = await Order.findOne({ idempotencyKey: orderInput.idempotencyKey })
     .select("orderNumber total requestHash")
