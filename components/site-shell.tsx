@@ -1,17 +1,15 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast } from "react-toastify";
 import Footer from "@/components/common/Footer";
 import Navbar from "@/components/common/navbar";
 
-export default function SiteShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+function AuthNotice() {
   const { status, update } = useSession();
   const searchParams = useSearchParams();
-  const isAdminRoute = pathname.startsWith("/admin");
   const authNotice = searchParams.get("auth");
 
   useEffect(() => {
@@ -39,15 +37,20 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
     toast.success(message, { toastId: `auth-${authNotice}` });
   }, [authNotice, status, update]);
 
-  if (isAdminRoute) {
-    return <main className="flex flex-1 flex-col">{children}</main>;
-  }
+  return null;
+}
+
+export default function SiteShell({ children }: { children: React.ReactNode }) {
+  const isAdminRoute = usePathname().startsWith("/admin");
 
   return (
     <>
-      <Navbar />
-      <main className="flex-1">{children}</main>
-      <Footer />
+      <Suspense fallback={null}>
+        <AuthNotice />
+      </Suspense>
+      {!isAdminRoute && <Suspense fallback={null}><Navbar /></Suspense>}
+      <main className={isAdminRoute ? "flex flex-1 flex-col" : "flex-1"}>{children}</main>
+      {!isAdminRoute && <Suspense fallback={null}><Footer /></Suspense>}
     </>
   );
 }
