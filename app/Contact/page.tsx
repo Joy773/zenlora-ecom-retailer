@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
+import { publicPageMetadata } from "@/lib/social-metadata";
 import ContactUs from "@/components/contactUs";
 
-export const metadata: Metadata = {
+export const metadata = publicPageMetadata({
+  path: "/Contact",
   title: "Contact us",
   description: "Contact the Zenlora support team.",
-};
+});
 
 export default function ContactPage() {
   return <ContactUs />;
