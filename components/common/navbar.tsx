@@ -3,7 +3,7 @@
 import { Montserrat } from "next/font/google";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import {
   HiOutlineArrowRightOnRectangle,
@@ -14,13 +14,15 @@ import {
   HiOutlineUser,
   HiOutlineXMark,
 } from "react-icons/hi2";
+import { collectionMenu } from "@/lib/catalog-paths";
 import { useCart } from "@/context/cart-context";
-import { logoutCustomer } from "@/lib/customer-auth";
+import { getCustomerVerificationStatus, logoutCustomer } from "@/lib/customer-auth";
 import { ShopNowButton } from "./button";
 import dynamic from "next/dynamic";
 import Searchbar from "./searchbar";
 
 const LoginSignupModal = dynamic(() => import("./login&signup-modal"));
+const VerifyNowModal = dynamic(() => import("./VerifyNowModal"));
 
 const montserrat = Montserrat({
   weight: ["700", "800"],
@@ -33,295 +35,9 @@ type NavLink = {
   children?: { title: string; items: { href: string; label: string }[] }[];
 };
 
-function normalizeShopHref(href: string) {
-  const [path, query = ""] = href.split("?");
-  if (path !== "/shop") return href;
-
-  const params = new URLSearchParams(query);
-  const category = params.get("category");
-  const destination =
-    category === "makeup"
-      ? "/makeup"
-      : category === "haircare"
-        ? "/haircare"
-        : "/skincare";
-
-  params.delete("category");
-  if (params.get("sort") === "best-sellers") {
-    params.delete("sort");
-    params.set("flag", "best-selling");
-  }
-
-  const queryString = params.toString();
-  return queryString ? `${destination}?${queryString}` : destination;
-}
-
-const skincareMenu: NonNullable<NavLink["children"]> = [
-  {
-    title: "Face",
-    items: [
-      { href: "/shop?category=skincare&type=cleanser", label: "Cleanser / Facewash" },
-      {
-        href: "/shop?category=skincare&type=day-night-cream",
-        label: "Day Cream / Night Cream",
-      },
-      { href: "/shop?category=skincare&type=masks-peels", label: "Masks & Peels" },
-      { href: "/shop?category=skincare&type=sheet-mask", label: "Sheet Mask" },
-      {
-        href: "/shop?category=skincare&type=scrubs-exfoliators",
-        label: "Scrubs & Exfoliators",
-      },
-      {
-        href: "/shop?category=skincare&type=toners-astringents",
-        label: "Toners & Astringents",
-      },
-      { href: "/shop?category=skincare&type=facial-wipes", label: "Facial Wipes / Kit" },
-      {
-        href: "/shop?category=skincare&type=serum-oils",
-        label: "Serum / Oils",
-      },
-      {
-        href: "/shop?category=skincare&type=moisturizers",
-        label: "Moisturizers",
-      },
-      { href: "/shop?category=skincare&type=spot-remover", label: "Spot Remover" },
-      { href: "/shop?category=skincare&type=lip-care", label: "Lip Balms / Lip Care" },
-    ],
-  },
-  {
-    title: "K-Beauty",
-    items: [
-      { href: "/shop?category=skincare&type=sunscreen", label: "Sunscreen" },
-      { href: "/shop?category=skincare&type=essence", label: "Essence" },
-      { href: "/shop?category=skincare&type=ampoule", label: "Ampoule" },
-      { href: "/shop?category=skincare&type=cleansing-oil", label: "Cleansing Oil" },
-      { href: "/shop?category=skincare&type=sleeping-mask", label: "Sleeping Mask" },
-      { href: "/shop?category=skincare&type=eye-patch", label: "Eye Cream / Gel / Patch" },
-    ],
-  },
-  {
-    title: "Bath & Body",
-    items: [
-      { href: "/shop?category=skincare&type=hand-cream", label: "Hand Creams" },
-      { href: "/shop?category=skincare&type=foot-cream", label: "Foot Creams" },
-      { href: "/shop?category=skincare&type=body-butter", label: "Body Butter" },
-      { href: "/shop?category=skincare&type=body-mist", label: "Body Mist / Spray" },
-      { href: "/shop?category=skincare&type=deodorant", label: "Deodorants / Roll-Ons" },
-      { href: "/shop?category=skincare&type=body-lotion", label: "Lotions & Creams" },
-      { href: "/shop?category=skincare&type=body-scrub", label: "Body Scrubs" },
-      {
-        href: "/shop?category=skincare&type=anti-stretch-mark",
-        label: "Anti-Stretch Mark Creams",
-      },
-    ],
-  },
-  {
-    title: "Eye Care & Sun Care",
-    items: [
-      { href: "/shop?category=skincare&type=eye-cream", label: "Eye Cream / Eye Gel" },
-      { href: "/shop?category=skincare&type=eye-roller", label: "Eye Roller" },
-      {
-        href: "/shop?category=skincare&type=dark-circles",
-        label: "Under Eye / Dark Circles",
-      },
-      { href: "/shop?category=skincare&type=sun-care", label: "Sun Care" },
-      {
-        href: "/shop?category=skincare&type=eye-makeup-remover",
-        label: "Eye Makeup Remover",
-      },
-    ],
-  },
-  {
-    title: "Shop by Concern",
-    items: [
-      {
-        href: "/shop?category=skincare&concern=skin-lightening",
-        label: "Skin Lightening",
-      },
-      {
-        href: "/shop?category=skincare&concern=sun-protection",
-        label: "Sun Protection",
-      },
-      { href: "/shop?category=skincare&concern=tan-removal", label: "Tan Removal" },
-      { href: "/shop?category=skincare&concern=pigmentation", label: "Pigmentation" },
-      { href: "/shop?category=skincare&concern=acne", label: "Acne Treatment" },
-      { href: "/shop?category=skincare&concern=anti-aging", label: "Anti Aging" },
-      { href: "/shop?category=skincare&concern=oil-control", label: "Oil Control" },
-      {
-        href: "/shop?category=skincare&concern=cold-protection",
-        label: "Cold Protection",
-      },
-      { href: "/shop?category=skincare&concern=dull-skin", label: "Dull Skin Treatment" },
-      { href: "/shop?category=skincare&concern=pore-care", label: "Pore Care" },
-      { href: "/shop?category=skincare&concern=dry-skin", label: "Dry Skin Remedy" },
-    ],
-  },
-];
-
-const makeupMenu: NonNullable<NavLink["children"]> = [
-  {
-    title: "Face",
-    items: [
-      { href: "/makeup?type=primers", label: "Primers" },
-      {
-        href: "/makeup?type=color-correctors",
-        label: "Color Correctors",
-      },
-      { href: "/makeup?type=foundations", label: "Foundations" },
-      { href: "/makeup?type=bb-cc-creams", label: "BB & CC Creams" },
-      { href: "/makeup?type=concealers", label: "Concealers" },
-      {
-        href: "/makeup?type=setting-powders",
-        label: "Setting Powders",
-      },
-      { href: "/makeup?type=setting-sprays", label: "Setting Sprays" },
-      { href: "/makeup?type=blush", label: "Blush" },
-      { href: "/makeup?type=bronzers", label: "Bronzers" },
-      { href: "/makeup?type=highlighters", label: "Highlighters" },
-      { href: "/makeup?type=contour", label: "Contour" },
-    ],
-  },
-  {
-    title: "Eyes",
-    items: [
-      { href: "/makeup?type=eyeliner", label: "Eyeliner" },
-      { href: "/makeup?type=mascara", label: "Mascara" },
-      {
-        href: "/makeup?type=lash-primers-serums",
-        label: "Lash Primers & Serums",
-      },
-      { href: "/makeup?type=eyeshadow", label: "Eyeshadow" },
-      {
-        href: "/makeup?type=glitter-pigments",
-        label: "Glitter & Pigments",
-      },
-      { href: "/makeup?type=eyebrows", label: "Eyebrows" },
-      { href: "/makeup?type=eye-primers", label: "Eye Primers" },
-      {
-        href: "/makeup?type=false-lashes-glue",
-        label: "False Lashes & Glue",
-      },
-    ],
-  },
-  {
-    title: "Lips",
-    items: [
-      { href: "/makeup?type=lipstick", label: "Lipstick" },
-      { href: "/makeup?type=lip-gloss", label: "Lip Gloss" },
-      { href: "/makeup?type=lip-liner", label: "Lip Liner" },
-      { href: "/makeup?type=lip-plumpers", label: "Lip Plumpers" },
-      {
-        href: "/makeup?type=lip-balms-tints",
-        label: "Lip Balms & Tints",
-      },
-      {
-        href: "/makeup?type=lip-primers-scrubs",
-        label: "Lip Primers & Scrubs",
-      },
-      {
-        href: "/makeup?type=lip-masks-oils",
-        label: "Lip Masks & Oils",
-      },
-    ],
-  },
-  {
-    title: "Beauty Accessories",
-    items: [
-      {
-        href: "/makeup?type=brush-sets",
-        label: "Brush Sets",
-      },
-      {
-        href: "/makeup?type=face-brushes",
-        label: "Face Brushes",
-      },
-      {
-        href: "/makeup?type=eye-brushes",
-        label: "Eye Brushes",
-      },
-      {
-        href: "/makeup?type=sponges-blenders",
-        label: "Makeup Sponges & Blenders",
-      },
-      {
-        href: "/makeup?type=powder-puffs",
-        label: "Powder Puffs",
-      },
-      {
-        href: "/makeup?type=eyelash-curlers",
-        label: "Eyelash Curlers",
-      },
-      {
-        href: "/makeup?type=tweezers-sharpeners",
-        label: "Tweezers & Pencil Sharpeners",
-      },
-    ],
-  },
-];
-
-const haircareMenu: NonNullable<NavLink["children"]> = [
-  {
-    title: "Hair Care",
-    items: [
-      { href: "/haircare?type=shampoo", label: "Shampoo" },
-      { href: "/haircare?type=conditioner", label: "Conditioner" },
-      { href: "/haircare?type=hair-oil", label: "Hair Oil" },
-      {
-        href: "/haircare?type=hair-cream-masks",
-        label: "Hair Cream & Masks",
-      },
-      { href: "/haircare?type=hair-serum", label: "Hair Serum" },
-      {
-        href: "/haircare?type=rebonding-kit",
-        label: "Rebonding Kit",
-      },
-    ],
-  },
-  {
-    title: "Hair Styling",
-    items: [
-      { href: "/haircare?type=hair-color", label: "Hair Color" },
-      { href: "/haircare?type=hair-spray", label: "Hair Spray" },
-      { href: "/haircare?type=hair-primer", label: "Hair Primer" },
-    ],
-  },
-  {
-    title: "Tools & Accessories",
-    items: [
-      {
-        href: "/haircare?type=hair-straightener",
-        label: "Hair Straightener",
-      },
-      { href: "/haircare?type=hair-dryer", label: "Hair Dryer" },
-    ],
-  },
-  {
-    title: "Shop by Hair Type & Concern",
-    items: [
-      {
-        href: "/haircare?type=straight",
-        label: "Straight",
-      },
-      {
-        href: "/haircare?type=curly-wavy",
-        label: "Curly & Wavy",
-      },
-      {
-        href: "/haircare?concern=hairfall-thinning",
-        label: "Hairfall & Thinning",
-      },
-      { href: "/haircare?concern=dandruff", label: "Dandruff" },
-      {
-        href: "/haircare?concern=dry-frizzy",
-        label: "Dry & Frizzy Hair",
-      },
-      {
-        href: "/haircare?concern=color-protection",
-        label: "Color Protection",
-      },
-    ],
-  },
-];
+const skincareMenu = collectionMenu("skincare");
+const makeupMenu = collectionMenu("makeup");
+const haircareMenu = collectionMenu("haircare");
 
 const bestSellersMenu: NonNullable<NavLink["children"]> = [
   {
@@ -412,7 +128,53 @@ function CartIcon({ onClick }: { onClick?: () => void }) {
 
 export default function Navbar() {
   const pathname = usePathname();
-  const { status: sessionStatus } = useSession();
+  const headerRef = useRef<HTMLElement>(null);
+  const { data: session, status: sessionStatus } = useSession();
+  const [verificationStatus, setVerificationStatus] = useState<{ userId: string; isVerified: boolean } | null>(null);
+  const [verifyOpen, setVerifyOpen] = useState<boolean | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const userId = session?.user.id;
+  const needsVerification = sessionStatus === "authenticated" &&
+    verificationStatus?.userId === userId && verificationStatus?.isVerified === false;
+  const handleVerified = useCallback(() => {
+    if (userId) setVerificationStatus({ userId, isVerified: true });
+  }, [userId]);
+  const closeVerification = useCallback(() => setVerifyOpen(false), []);
+
+  useEffect(() => {
+    window.addEventListener("zenlora:customer-verified", handleVerified);
+    return () => window.removeEventListener("zenlora:customer-verified", handleVerified);
+  }, [handleVerified]);
+
+  useEffect(() => {
+    if (sessionStatus !== "authenticated" || !userId) return;
+    let cancelled = false;
+    getCustomerVerificationStatus().then((result) => {
+      if (!cancelled && result) setVerificationStatus({ userId, ...result });
+    }).catch(() => {
+      // Leave the verification option hidden until the account status is known.
+    });
+    return () => { cancelled = true; };
+  }, [sessionStatus, userId]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handleOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !accountMenuRef.current?.contains(event.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAccountMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [accountMenuOpen]);
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const searchPanelRef = useRef<HTMLDivElement>(null);
@@ -425,6 +187,23 @@ export default function Navbar() {
     setOpen(false);
     setExpandedMobile(null);
   };
+
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    if (pathname !== "/" || !header) return;
+
+    const rootStyle = document.documentElement.style;
+    const updateHeight = () => {
+      rootStyle.setProperty("--site-header-height", `${header.offsetHeight}px`);
+    };
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(header, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      rootStyle.removeProperty("--site-header-height");
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (!searchOpen) return;
@@ -442,7 +221,7 @@ export default function Navbar() {
   }, [searchOpen]);
 
   return (
-    <header className="relative z-40 border-b border-primary bg-white">
+    <header ref={headerRef} className="relative z-40 border-b border-primary bg-white">
       <nav className="flex items-center justify-between gap-1 px-2 py-4 max-sm:pl-4 sm:gap-4 sm:px-8 md:px-16 lg:px-20">
         <Link
           href="/"
@@ -457,7 +236,7 @@ export default function Navbar() {
             <li key={link.label} className="relative group">
               {link.href ? (
                 <Link
-                  href={normalizeShopHref(link.href)}
+                  href={link.href}
                   className="whitespace-nowrap font-bold text-foreground/80 transition-colors hover:text-accent group-hover:text-accent"
                 >
                   {link.label}
@@ -486,7 +265,7 @@ export default function Navbar() {
                             {group.items.map((item) => (
                               <li key={item.href}>
                                 <Link
-                                  href={normalizeShopHref(item.href)}
+                                  href={item.href}
                                   className="text-[12px] leading-snug text-foreground/70 transition-colors hover:text-accent"
                                 >
                                   {item.label}
@@ -506,15 +285,39 @@ export default function Navbar() {
 
         <div className="flex shrink-0 items-center lg:gap-3">
           {sessionStatus === "authenticated" ? (
-            <form action={logoutCustomer}>
-              <button
-                type="submit"
-                aria-label="Log out"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-foreground transition-all duration-200 hover:border-primary hover:bg-primary/50 hover:text-accent"
-              >
-                <HiOutlineArrowRightOnRectangle className="h-5 w-5" />
-              </button>
-            </form>
+            <div ref={accountMenuRef} className="relative"
+              onMouseEnter={() => setAccountMenuOpen(true)}
+              onMouseLeave={() => setAccountMenuOpen(false)}
+              onFocus={() => setAccountMenuOpen(true)}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setAccountMenuOpen(false);
+              }}>
+              <form action={logoutCustomer}>
+                <button
+                  type="submit"
+                  aria-label="Log out"
+                  aria-expanded={needsVerification && accountMenuOpen}
+                  aria-controls={needsVerification && accountMenuOpen ? "account-options" : undefined}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-foreground transition-all duration-200 hover:border-primary hover:bg-primary/50 hover:text-accent"
+                >
+                  <HiOutlineArrowRightOnRectangle className="h-5 w-5" />
+                </button>
+              </form>
+              {needsVerification && accountMenuOpen ? (
+                <div id="account-options" className="absolute top-full right-0 z-50 w-44 pt-2">
+                  <div className="rounded-xl border border-primary bg-white p-2 shadow-lg">
+                    <button type="button" aria-haspopup="dialog" onClick={() => {
+                      closeMenu();
+                      setSearchOpen(false);
+                      setAccountMenuOpen(false);
+                      setVerifyOpen(true);
+                    }} className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-accent hover:bg-primary/50">
+                      Verify Now
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
           ) : sessionStatus === "unauthenticated" ? (
             <button
               type="button"
@@ -586,7 +389,7 @@ export default function Navbar() {
                       <div className="flex items-center justify-between gap-3">
                         {link.href ? (
                           <Link
-                            href={normalizeShopHref(link.href)}
+                            href={link.href}
                             onClick={closeMenu}
                             className="font-bold text-foreground/80 transition-colors hover:text-accent"
                           >
@@ -630,7 +433,7 @@ export default function Navbar() {
                                 {group.items.map((item) => (
                                   <li key={item.href}>
                                     <Link
-                            href={normalizeShopHref(item.href)}
+                            href={item.href}
                                       onClick={closeMenu}
                                       className="block text-[13px] text-foreground/70 transition-colors hover:text-accent"
                                     >
@@ -646,7 +449,7 @@ export default function Navbar() {
                     </div>
                   ) : link.href ? (
                     <Link
-                      href={normalizeShopHref(link.href)}
+                      href={link.href}
                       onClick={closeMenu}
                       className="block font-bold text-foreground/80 transition-colors hover:text-accent"
                     >
@@ -666,6 +469,10 @@ export default function Navbar() {
           </div>
         </div>
       ) : null}
+
+      {verifyOpen !== null && sessionStatus === "authenticated" && (
+        <VerifyNowModal key={userId} open={verifyOpen} onClose={closeVerification} onVerified={handleVerified} />
+      )}
 
       {accountOpen !== null && (
         <LoginSignupModal
