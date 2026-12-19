@@ -83,23 +83,23 @@ export function AddProductModal({
   mode = "add",
   initialValues = null,
 }: AddProductModalProps) {
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [quantity, setQuantity] = useState("1");
-  const [description, setDescription] = useState("");
-  const [keyBenefits, setKeyBenefits] = useState("");
-  const [keyIngredients, setKeyIngredients] = useState("");
-  const [howToUse, setHowToUse] = useState("");
-  const [perfectFor, setPerfectFor] = useState("");
-  const [seoMetaTitle, setSeoMetaTitle] = useState("");
-  const [seoMetaDescription, setSeoMetaDescription] = useState("");
-  const [seoSlug, setSeoSlug] = useState("");
+  const [name, setName] = useState(initialValues?.name ?? "");
+  const [price, setPrice] = useState(initialValues?.price ?? "");
+  const [quantity, setQuantity] = useState(initialValues?.quantity ?? "1");
+  const [description, setDescription] = useState(initialValues?.description ?? "");
+  const [keyBenefits, setKeyBenefits] = useState(initialValues?.keyBenefits ?? "");
+  const [keyIngredients, setKeyIngredients] = useState(initialValues?.keyIngredients ?? "");
+  const [howToUse, setHowToUse] = useState(initialValues?.howToUse ?? "");
+  const [perfectFor, setPerfectFor] = useState(initialValues?.perfectFor ?? "");
+  const [seoMetaTitle, setSeoMetaTitle] = useState(initialValues?.seoMetaTitle ?? "");
+  const [seoMetaDescription, setSeoMetaDescription] = useState(initialValues?.seoMetaDescription ?? "");
+  const [seoSlug, setSeoSlug] = useState(initialValues?.seoSlug ?? "");
   const [sizeInput, setSizeInput] = useState("");
   const [sizePriceInput, setSizePriceInput] = useState("");
   const [sizeDiscountPriceInput, setSizeDiscountPriceInput] = useState("");
   const [editingSize, setEditingSize] = useState<string | null>(null);
   const [sizeError, setSizeError] = useState("");
-  const [sizes, setSizes] = useState<string[]>([]);
+  const [sizes, setSizes] = useState<string[]>(initialValues?.sizes ?? []);
   const [sizePrices, setSizePrices] = useState<
     {
       size: string;
@@ -109,18 +109,20 @@ export function AddProductModal({
       images: string[];
       inStock: boolean;
     }[]
-  >([]);
+  >((initialValues?.sizePrices ?? []).map((variant) => ({
+    ...variant, images: variant.images ?? [], inStock: variant.inStock ?? initialValues?.inStock ?? true,
+  })));
   const [sizeImageFiles, setSizeImageFiles] = useState<Record<string, File[]>>({});
   const sizeImageInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
-  const [brand, setBrand] = useState("Zenlora");
-  const [format, setFormat] = useState("");
-  const [aboutBrand, setAboutBrand] = useState("");
-  const [shipping, setShipping] = useState("");
-  const [category, setCategory] = useState("");
-  const [subcategory, setSubcategory] = useState<string[]>([]);
-  const [isNewArrival, setIsNewArrival] = useState(false);
-  const [isOffer, setIsOffer] = useState(false);
-  const [isBestSelling, setIsBestSelling] = useState(false);
+  const [brand, setBrand] = useState(initialValues?.brand ?? "Zenlora");
+  const [format, setFormat] = useState(initialValues?.format ?? "");
+  const [aboutBrand, setAboutBrand] = useState(initialValues?.aboutBrand ?? "");
+  const [shipping, setShipping] = useState(initialValues?.shipping ?? "");
+  const [category, setCategory] = useState(initialValues?.category ?? "");
+  const [subcategory, setSubcategory] = useState<string[]>(initialValues?.subcategory ?? []);
+  const [isNewArrival, setIsNewArrival] = useState(Boolean(initialValues?.isNewArrival));
+  const [isOffer, setIsOffer] = useState(Boolean(initialValues?.isOffer));
+  const [isBestSelling, setIsBestSelling] = useState(Boolean(initialValues?.isBestSelling));
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -165,45 +167,6 @@ export function AddProductModal({
   useEffect(() => {
     if (!open) return;
 
-    if (initialValues) {
-      setName(initialValues.name ?? "");
-      setPrice(initialValues.price ?? "");
-      setQuantity(initialValues.quantity ?? "1");
-      setDescription(initialValues.description ?? "");
-      setKeyBenefits(initialValues.keyBenefits ?? "");
-      setKeyIngredients(initialValues.keyIngredients ?? "");
-      setHowToUse(initialValues.howToUse ?? "");
-      setPerfectFor(initialValues.perfectFor ?? "");
-      setSeoMetaTitle(initialValues.seoMetaTitle ?? "");
-      setSeoMetaDescription(initialValues.seoMetaDescription ?? "");
-      setSeoSlug(initialValues.seoSlug ?? "");
-      setSizeInput("");
-      setSizePriceInput("");
-      setSizeDiscountPriceInput("");
-      setEditingSize(null);
-      setSizeError("");
-      setSizes(initialValues.sizes ?? []);
-      setSizePrices(
-        (initialValues.sizePrices ?? []).map((variant) => ({
-          ...variant,
-          images: variant.images ?? [],
-          inStock: variant.inStock ?? initialValues.inStock ?? true,
-        })),
-      );
-      setSizeImageFiles({});
-      setBrand(initialValues.brand ?? "Zenlora");
-      setFormat(initialValues.format ?? "");
-      setAboutBrand(initialValues.aboutBrand ?? "");
-      setShipping(initialValues.shipping ?? "");
-      setCategory(initialValues.category ?? "");
-      setSubcategory(initialValues.subcategory ?? []);
-      setIsNewArrival(Boolean(initialValues.isNewArrival));
-      setIsOffer(Boolean(initialValues.isOffer));
-      setIsBestSelling(Boolean(initialValues.isBestSelling));
-    } else {
-      resetForm();
-    }
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -215,7 +178,7 @@ export function AddProductModal({
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "";
     };
-  }, [open, onClose, initialValues]);
+  }, [open, onClose]);
 
   if (!open) return null;
 

@@ -36,7 +36,7 @@ export async function uploadProductImage(file: File, product: {
     String(product.position).padStart(2, "0"), randomBytes(8).toString("hex"),
   ].filter(Boolean).join("-");
 
-  const result = await new Promise<{ secure_url: string }>((resolve, reject) => {
+  const result = await new Promise<{ secure_url: string; public_id: string }>((resolve, reject) => {
     const stream = client.uploader.upload_stream(
       { folder: "zenlora/products", public_id: publicId, overwrite: false, resource_type: "image", format: "webp" },
       (error, uploaded) => {
@@ -51,5 +51,11 @@ export async function uploadProductImage(file: File, product: {
     stream.end(buffer);
   });
 
-  return result.secure_url;
+  return { url: result.secure_url, publicId: result.public_id };
+}
+
+export async function deleteProductImages(publicIds: string[]) {
+  if (!publicIds.length) return;
+  const client = cloudinaryConfig();
+  await Promise.allSettled(publicIds.map((publicId) => client.uploader.destroy(publicId)));
 }

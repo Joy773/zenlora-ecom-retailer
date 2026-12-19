@@ -5,7 +5,7 @@ import { subcategoryList } from "@/lib/product-categories";
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { auth } from "@/admin-auth";
-import { uploadProductImage } from "@/lib/cloudinary";
+import { deleteProductImages, uploadProductImage } from "@/lib/cloudinary";
 import { connectMongoose } from "@/lib/mongoose";
 import { getDiscountPercent, isValidMoney, Product } from "@/models/Product";
 
@@ -49,13 +49,20 @@ function hasInvalidPrices(
 
 async function uploadVariantImages(formData: FormData, product: { id: string; name: string; seoSlug: string }) {
   const sizes = formData.getAll("sizeImageSizes");
-  return Promise.all(formData.getAll("sizeImages").flatMap((file, index) => {
+  const uploads = await Promise.allSettled(formData.getAll("sizeImages").flatMap((file, index) => {
     if (!(file instanceof File) || !file.size) return [];
     const size = sizes[index];
     if (typeof size !== "string") throw new Error("Missing image size");
     return uploadProductImage(file, { ...product, size, position: index + 1 })
-      .then((url) => ({ size, url }));
+      .then(({ url, publicId }) => ({ size, url, publicId }));
   }));
+  const completed = uploads.filter((result) => result.status === "fulfilled").map((result) => result.value);
+  const failed = uploads.find((result) => result.status === "rejected");
+  if (failed) {
+    await deleteProductImages(completed.map((image) => image.publicId));
+    throw failed.reason;
+  }
+  return completed;
 }
 
 function sizePrices(
@@ -267,6 +274,7 @@ export async function POST(request: Request) {
     invalidateCatalogProduct(String(product._id));
     return NextResponse.json({ id: product._id.toString() });
   } catch (error) {
+    await deleteProductImages((sizeImages ?? []).map((image) => image.publicId));
     if (isDuplicateKeyError(error)) {
       return NextResponse.json(
         { error: "This product URL slug is already in use." },
@@ -333,6 +341,11 @@ export async function PATCH(request: Request) {
     );
   }
 
+  const product = await Product.findById(id);
+  if (!product) {
+    return NextResponse.json({ error: "Product was not found." }, { status: 404 });
+  }
+
   let uploadedSizeImages;
 
   try {
@@ -344,12 +357,6 @@ export async function PATCH(request: Request) {
         : "Could not upload the product images.";
 
     return NextResponse.json({ error: message }, { status: 500 });
-  }
-
-  const product = await Product.findById(id);
-
-  if (!product) {
-    return NextResponse.json({ error: "Product was not found." }, { status: 404 });
   }
 
   product.name = name;
@@ -382,6 +389,7 @@ export async function PATCH(request: Request) {
   try {
     await product.save();
   } catch (error) {
+    await deleteProductImages((uploadedSizeImages ?? []).map((image) => image.publicId));
     if (isDuplicateKeyError(error)) {
       return NextResponse.json(
         { error: "This product URL slug is already in use." },
