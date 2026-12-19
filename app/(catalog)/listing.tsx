@@ -1,3 +1,4 @@
+import BreadcrumbJsonLd from "@/components/common/BreadcrumbJsonLd";
 import { publicPageMetadata } from "@/lib/social-metadata";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -69,16 +70,17 @@ export function listingRoute(listing: Listing) {
 
     const filtered = ["q", "price", "flag", "sort"].some((key) => query.get(key));
     const paginated = page.currentPage > 1 && !filtered;
+    const canonicalPath = paginated ? path + "?page=" + page.currentPage : path;
     const metadata: Metadata = {
       ...publicPageMetadata({
-        path: paginated ? path + "?page=" + page.currentPage : path,
+        path: canonicalPath,
         title: title + (option ? " in Bangladesh" : "") + (paginated ? " – Page " + page.currentPage : ""),
         description,
         product: filtered ? undefined : page.products.find((product) => product.image),
       }),
       robots: filtered || !page.products.length ? { index: false, follow: true } : undefined,
     };
-    return { title, description, path, page, counts, option, metadata };
+    return { title, description, path, canonicalPath, page, counts, option, metadata };
   });
 
   async function resolve({ params, searchParams }: Props) {
@@ -95,18 +97,27 @@ export function listingRoute(listing: Listing) {
   }
 
   async function Page(props: Props) {
-    const { title, description, path, page, counts, option } = await resolve(props);
+    const { title, description, path, canonicalPath, page, counts, option } = await resolve(props);
     return (
-      <CategoryListing
-        title={title}
-        description={description}
-        toolbar={<Searchbar key={path} placeholder={`Search ${title.toLowerCase()}`} basePath={path} />}
-        sidebar={category && counts ? (
-          <Category key={path} category={category} counts={counts} option={option} />
-        ) : undefined}
-      >
-        <CategoryProductGrid {...page} basePath={path} />
-      </CategoryListing>
+      <>
+        <BreadcrumbJsonLd
+          name={title}
+          path={canonicalPath}
+          parents={department && option
+            ? [{ name: department.label, path: collectionPath(department.value) }]
+            : undefined}
+        />
+        <CategoryListing
+          title={title}
+          description={description}
+          toolbar={<Searchbar key={path} placeholder={`Search ${title.toLowerCase()}`} basePath={path} />}
+          sidebar={category && counts ? (
+            <Category key={path} category={category} counts={counts} option={option} />
+          ) : undefined}
+        >
+          <CategoryProductGrid {...page} basePath={path} />
+        </CategoryListing>
+      </>
     );
   }
 
