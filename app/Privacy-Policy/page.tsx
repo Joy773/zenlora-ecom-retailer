@@ -1,3 +1,4 @@
+import BreadcrumbJsonLd from "@/components/common/BreadcrumbJsonLd";
 import { publicPageMetadata } from "@/lib/social-metadata";
 import PrivacyPolicy from "@/components/privacy-policy";
 
@@ -8,5 +9,10 @@ export const metadata = publicPageMetadata({
 });
 
 export default function PrivacyPolicyPage() {
-  return <PrivacyPolicy />;
+  return (
+    <>
+      <BreadcrumbJsonLd name="Privacy Policy" path="/Privacy-Policy" />
+      <PrivacyPolicy />
+    </>
+  );
 }

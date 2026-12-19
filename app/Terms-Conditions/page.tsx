@@ -1,3 +1,4 @@
+import BreadcrumbJsonLd from "@/components/common/BreadcrumbJsonLd";
 import { publicPageMetadata } from "@/lib/social-metadata";
 import TermsConditions from "@/components/terms-conditions";
 
@@ -8,5 +9,10 @@ export const metadata = publicPageMetadata({
 });
 
 export default function TermsConditionsPage() {
-  return <TermsConditions />;
+  return (
+    <>
+      <BreadcrumbJsonLd name="Terms &amp; Conditions" path="/Terms-Conditions" />
+      <TermsConditions />
+    </>
+  );
 }

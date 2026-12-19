@@ -1,3 +1,5 @@
+import { deliverySummary } from "@/lib/delivery";
+
 const navigation = [
   ["cash-on-delivery", "Cash on Delivery"],
   ["return-and-exchange", "Return & Exchange"],
@@ -52,7 +54,7 @@ export default function ReturnExchange() {
                 1. Cash on Delivery (COD)
               </h2>
               <p className="mt-3">
-                We offer Cash on Delivery across Bangladesh. Customers are requested to check their order details carefully before confirming their purchase.
+                We offer Cash on Delivery across Bangladesh. {deliverySummary} Customers are requested to check their order details carefully before confirming their purchase.
               </p>
               <p className="mt-3">
                 Once an order has been confirmed and dispatched, cancellation may not be possible.

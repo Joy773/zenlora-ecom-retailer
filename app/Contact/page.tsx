@@ -1,3 +1,4 @@
+import BreadcrumbJsonLd from "@/components/common/BreadcrumbJsonLd";
 import { publicPageMetadata } from "@/lib/social-metadata";
 import ContactUs from "@/components/contactUs";
 
@@ -8,5 +9,10 @@ export const metadata = publicPageMetadata({
 });
 
 export default function ContactPage() {
-  return <ContactUs />;
+  return (
+    <>
+      <BreadcrumbJsonLd name="Contact Us" path="/Contact" />
+      <ContactUs />
+    </>
+  );
 }

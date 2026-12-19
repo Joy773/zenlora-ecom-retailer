@@ -1,3 +1,5 @@
+import BreadcrumbJsonLd from "@/components/common/BreadcrumbJsonLd";
+import { serializeJsonLd, storeSchema } from "@/lib/schema";
 import { publicPageMetadata } from "@/lib/social-metadata";
 import ReturnExchange from "@/components/return-exchange";
 
@@ -8,5 +10,14 @@ export const metadata = publicPageMetadata({
 });
 
 export default function RefundExchangePage() {
-  return <ReturnExchange />;
+  return (
+    <>
+      <BreadcrumbJsonLd name="Return, Refund &amp; Exchange Policy" path="/Refund-Exchange" />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(storeSchema()) }}
+      />
+      <ReturnExchange />
+    </>
+  );
 }
