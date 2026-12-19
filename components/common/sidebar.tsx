@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { HiOutlineBars3, HiOutlineXMark } from "react-icons/hi2";
 import { logoutAction } from "@/app/actions/auth";
 
@@ -23,11 +23,10 @@ function navClassName(isActive: boolean) {
 export default function Sidebar() {
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [pathname]);
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  const menuOpen = openedOn === pathname;
+  const setMenuOpen = useCallback((open: boolean | ((current: boolean) => boolean)) =>
+    setOpenedOn((current) => (typeof open === "function" ? open(current === pathname) : open) ? pathname : null), [pathname]);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 768px)");
@@ -37,7 +36,7 @@ export default function Sidebar() {
 
     desktop.addEventListener("change", closeOnDesktop);
     return () => desktop.removeEventListener("change", closeOnDesktop);
-  }, []);
+  }, [setMenuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -53,7 +52,7 @@ export default function Sidebar() {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "";
     };
-  }, [menuOpen]);
+  }, [menuOpen, setMenuOpen]);
 
   const logout = () => {
     startTransition(async () => {

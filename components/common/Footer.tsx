@@ -16,6 +16,8 @@ const shopLinks = [
 ];
 
 const helpLinks = [
+  { href: "/about", label: "About Us" },
+  { href: "/faq", label: "FAQ" },
   { href: "/Contact", label: "Contact" },
   { href: "/cart", label: "Cart" },
   { href: "/skincare", label: "Shop All" },

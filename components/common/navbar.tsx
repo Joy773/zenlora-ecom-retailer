@@ -101,6 +101,7 @@ const links: NavLink[] = [
     label: "Offers",
     children: offersMenu,
   },
+  { href: "/faq", label: "FAQ" },
 ];
 
 function CartIcon({ onClick }: { onClick?: () => void }) {
@@ -231,7 +232,7 @@ export default function Navbar() {
           ZenLora
         </Link>
 
-        <ul className="hidden flex-1 flex-wrap items-center justify-center gap-x-7 gap-y-2 text-xs tracking-wide lg:flex lg:gap-x-9 lg:text-sm">
+        <ul className="hidden flex-1 flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs tracking-wide lg:flex xl:gap-x-6 xl:text-sm 2xl:gap-x-9">
           {links.map((link) => (
             <li key={link.label} className="relative group">
               {link.href ? (
