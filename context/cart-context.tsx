@@ -194,7 +194,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!state.ready) return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+    } catch {
+      // Keep the cart usable in memory when browser storage is unavailable.
+    }
   }, [state.items, state.ready]);
 
   const addItem = useCallback((product: CartProduct, quantity = 1) => {
@@ -285,6 +289,6 @@ export function useCart() {
 
 export function formatCartMoney(amount: number) {
   return `৳${new Intl.NumberFormat("en-BD", {
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount)}`;
 }
