@@ -106,7 +106,7 @@ productSchema.index({ category: 1, createdAt: -1, _id: -1 });
 
 productSchema.pre("validate", function () {
   this.searchGrams = productSearchGrams(this);
-  this.listingPrice = listingPrice(this.sizePrices[0]);
+  this.listingPrice = listingPrice(this.sizePrices.find((variant) => variant.inStock !== false) ?? this.sizePrices[0]);
   this.sizePrices.forEach((variant) => {
     variant.discountPercent = getDiscountPercent(
       variant.price ?? "",

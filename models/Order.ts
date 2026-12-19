@@ -22,6 +22,8 @@ const orderItemSchema = new Schema(
     productSlug: { type: String, required: true, trim: true },
     variantSize: { type: String, default: "", trim: true },
     unitPrice: { type: Number, required: true, min: 0 },
+    originalUnitPrice: { type: Number, required: true, min: 0 },
+    discountTotal: { type: Number, required: true, min: 0 },
     quantity: { type: Number, required: true, min: 1 },
     lineTotal: { type: Number, required: true, min: 0 },
   },
@@ -30,6 +32,16 @@ const orderItemSchema = new Schema(
 
 const orderSchema = new Schema(
   {
+    invoiceNumber: String,
+    invoiceIssuedAt: Date,
+    invoiceEmail: String,
+    paymentMethod: { type: String, enum: ["cash_on_delivery"], default: "cash_on_delivery" },
+    invoiceEmailStatus: { type: String, enum: ["pending", "sending", "accepted", "failed", "review"], default: "pending" },
+    invoiceAttemptAt: Date,
+    invoiceProviderAttemptAt: Date,
+    invoiceAcceptedAt: Date,
+    invoiceMessageId: String,
+    invoiceAttemptToken: String,
     orderNumber: { type: String, required: true, unique: true },
     idempotencyKey: { type: String, required: true, unique: true },
     requestHash: { type: String, required: true },

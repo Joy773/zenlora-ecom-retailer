@@ -4,7 +4,7 @@ import { getDeliveryFee } from "@/lib/delivery";
 import { connectMongoose } from "@/lib/mongoose";
 import { Customer } from "@/models/Customer";
 import { Order } from "@/models/Order";
-import { listingPrice, Product } from "@/models/Product";
+import { listingPrice, parseMoney, Product } from "@/models/Product";
 
 type DeliveryDetailsInput = {
   fullName: string;
@@ -44,12 +44,16 @@ type ProductForOrder = {
 };
 
 type AdminOrderRecord = {
+  invoiceNumber?: string;
+  invoiceEmailStatus?: string;
   orderNumber: string;
   deliveryDetails: DeliveryDetailsInput;
   items: {
     productName: string;
     variantSize?: string;
     unitPrice: number;
+    originalUnitPrice: number;
+    discountTotal: number;
     quantity: number;
     lineTotal: number;
   }[];
@@ -219,7 +223,7 @@ export async function createStoreOrder(input: unknown, customerId: string) {
     .digest("hex");
   await connectMongoose();
 
-  const customer = await Customer.findById(customerId).select("isVerified").lean();
+  const customer = await Customer.findById(customerId).select("isVerified email").lean();
   if (!customer) throw new OrderRequestError("Sign in to place an order.", 401);
   if (customer.isVerified !== true) {
     throw new OrderRequestError("Verify your email to place an order.", 403);
@@ -296,6 +300,7 @@ export async function createStoreOrder(input: unknown, customerId: string) {
     ) {
       throw new OrderRequestError(`${product.name} is currently unavailable.`, 409);
     }
+    const originalUnitPrice = parseMoney(variant?.price ?? "") ?? unitPrice;
 
     const productId = product._id.toString();
     requestedPerProduct.set(
@@ -309,6 +314,8 @@ export async function createStoreOrder(input: unknown, customerId: string) {
       productSlug: product.seoSlug || productId,
       variantSize: variant?.size?.trim() ?? "",
       unitPrice: money(unitPrice),
+      originalUnitPrice: money(originalUnitPrice),
+      discountTotal: money(Math.max(0, originalUnitPrice - unitPrice) * item.quantity),
       quantity: item.quantity,
       lineTotal: money(unitPrice * item.quantity),
     };
@@ -333,8 +340,13 @@ export async function createStoreOrder(input: unknown, customerId: string) {
     throw new OrderRequestError("Enter a city so we can calculate delivery.");
   }
 
+  const orderNumber = makeOrderNumber();
   const document = {
-    orderNumber: makeOrderNumber(),
+    orderNumber,
+    invoiceNumber: `INV-${orderNumber}`,
+    invoiceIssuedAt: new Date(),
+    invoiceEmail: customer.email,
+    paymentMethod: "cash_on_delivery" as const,
     idempotencyKey: orderInput.idempotencyKey,
     requestHash,
     customerId: new mongoose.Types.ObjectId(customerId),
@@ -347,7 +359,20 @@ export async function createStoreOrder(input: unknown, customerId: string) {
   };
 
   try {
-    const [order] = await Order.create([document]);
+    const order = await mongoose.connection.transaction(async (session) => {
+      for (const [productId, requestedQuantity] of requestedPerProduct) {
+        const reserved = await Product.updateOne(
+          { _id: productId, quantity: { $gte: requestedQuantity }, inStock: { $ne: false } },
+          { $inc: { quantity: -requestedQuantity } },
+          { session },
+        );
+        if (!reserved.modifiedCount) {
+          throw new OrderRequestError("A product in your cart no longer has enough stock.", 409);
+        }
+      }
+      const [saved] = await Order.create([document], { session });
+      return saved;
+    });
     return {
       orderNumber: order.orderNumber,
       total: order.total,
