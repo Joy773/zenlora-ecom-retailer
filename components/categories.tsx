@@ -44,9 +44,9 @@ export default function Categories() {
   return (
     <section className="bg-white px-8 pt-16 pb-6 md:px-16 md:pb-16 lg:px-20 lg:py-20">
       <div className="flex flex-col items-center text-center">
-        <h2 className="font-serif text-5xl font-normal italic leading-none text-foreground md:text-[3.5rem]">
+        <h1 className="font-serif text-5xl font-normal italic leading-none text-foreground md:text-[3.5rem]">
           Categories
-        </h2>
+        </h1>
         <p className="mt-5 max-w-md text-[13px] leading-relaxed text-foreground/60">
           Find the step you need, from first cleanse to last layer of sun care.
         </p>

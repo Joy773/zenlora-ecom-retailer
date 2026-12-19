@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { HiOutlineTrash } from "react-icons/hi2";
 import { toast } from "react-toastify";
 import { formatCartMoney, useCart } from "@/context/cart-context";
-import { getDeliveryFee } from "@/lib/delivery";
+import { deliverySummary, getDeliveryFee } from "@/lib/delivery";
 import { formatPrice } from "@/lib/format-price";
 import Button from "./button";
 import ConfirmOderModal from "@/components/confirmOderModal";
@@ -265,7 +265,7 @@ export default function CartView() {
       clearCart();
       setCheckoutOpen(false);
       resetCheckoutRequest();
-      toast.success(`Order ${result.orderNumber} has been placed.`);
+      toast.success(`Order ${result.orderNumber} has been placed. Invoice email is processing separately.`);
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -394,7 +394,7 @@ export default function CartView() {
           <div aria-live="polite" aria-atomic="true" className="mt-2">
             {deliveryFee === null ? (
               <p className="text-[12px] leading-relaxed text-foreground/55">
-                Delivery is ৳70 in Dhaka and ৳130 outside Dhaka. Enter your city at checkout.
+                {deliverySummary} Enter your city at checkout.
               </p>
             ) : (
               <>

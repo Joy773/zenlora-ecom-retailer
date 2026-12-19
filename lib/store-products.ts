@@ -196,7 +196,16 @@ function productFilter(options: StoreProductOptions) {
       const variantPrice = {
         $let: {
           vars: {
-            firstVariant: { $arrayElemAt: ["$sizePrices", 0] },
+            firstVariant: {
+              $ifNull: [
+                { $arrayElemAt: [{ $filter: {
+                  input: { $ifNull: ["$sizePrices", []] },
+                  as: "variant",
+                  cond: { $ne: ["$$variant.inStock", false] },
+                } }, 0] },
+                { $arrayElemAt: ["$sizePrices", 0] },
+              ],
+            },
           },
           in: {
             $let: {
@@ -244,24 +253,13 @@ function productFilter(options: StoreProductOptions) {
           },
         },
       };
-      const fallbackRanges = ranges.map((range) => ({
+      const matchingRanges = ranges.map((range) => ({
         $and: Object.entries(range).map(([operator, amount]) => ({
           [operator]: [parsedVariantPrice, amount],
         })),
       }));
 
-      filter.$and = [
-        ...((filter.$and as Record<string, unknown>[] | undefined) ?? []),
-        {
-          $or: [
-            ...ranges.map((range) => ({ listingPrice: range })),
-            {
-              listingPrice: null,
-              $expr: { $or: fallbackRanges },
-            },
-          ],
-        },
-      ];
+      filter.$expr = { $or: matchingRanges };
     }
     else filter._id = { $in: [] };
   }

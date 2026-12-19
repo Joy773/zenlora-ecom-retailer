@@ -1,8 +1,8 @@
+import BreadcrumbJsonLd from "@/components/common/BreadcrumbJsonLd";
 import { publicPageMetadata } from "@/lib/social-metadata";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { listingPrice } from "@/models/Product";
-import { siteUrl } from "@/lib/site-url";
+import { productBreadcrumbParents, productSchema, serializeJsonLd } from "@/lib/schema";
 import { Suspense } from "react";
 import ProductGridSkeleton from "@/components/common/productGridSkeleton";
 import ProductDetail from "@/components/common/productDetail";
@@ -45,27 +45,18 @@ async function ProductPageContent({ params }: ProductPageProps) {
 
   const sizes = product.sizePrices.map((variant) => variant.size).filter(Boolean);
   const description = product.description || "No description available.";
-  const url = new URL(product.href, siteUrl).href;
-  const offers = product.sizePrices.flatMap((variant) => {
-    const price = listingPrice(variant);
-    if (price === null) return [];
-    const available = product.quantity > 0 && product.inStock && variant.inStock;
-    return [{
-      "@type": "Offer", name: variant.size, url, price, priceCurrency: "BDT",
-      availability: available ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-    }];
-  });
-  const structuredData = {
-    "@context": "https://schema.org", "@type": "Product", url,
-    name: product.name, description: product.description || undefined,
-    image: product.image || undefined, offers: offers.length ? offers : undefined,
-  };
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{
-        __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
-      }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(productSchema(product)) }}
+      />
+      <BreadcrumbJsonLd
+        name={product.name}
+        path={product.href}
+        parents={productBreadcrumbParents(product)}
+      />
       <ProductDetail
         product={{
           productId: product.id,
