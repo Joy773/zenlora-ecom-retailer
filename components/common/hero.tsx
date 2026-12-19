@@ -54,47 +54,49 @@ export default function Hero() {
   return (
     <section
       aria-label="Zenlora skincare feature"
-      className="bg-white md:px-16 md:py-3 lg:px-20"
+      className="bg-white"
     >
       <div className={styles.banner}>
-        <picture>
-          <source
-            media="(min-width: 768px)"
-            srcSet={desktop.srcSet ?? desktop.src}
-            sizes={desktop.sizes}
-            width={desktop.width}
-            height={desktop.height}
-          />
-          <img
-            {...mobile}
-            alt={shared.alt}
-            className="block h-auto max-h-[calc(100dvh_-_var(--site-header-height,4.5625rem))] w-full object-contain md:max-h-[calc(100dvh_-_var(--site-header-height,4.5625rem)_-_1.5rem)] md:bg-[linear-gradient(to_bottom,#e77790_58.73%,#34405a_58.73%)]"
-          />
-        </picture>
-        <div className={styles.window}>
-          <div className={styles.track}>
-            {[0, 1].map((copy) => (
-              <ul
-                key={copy}
-                aria-label="Product subcategories"
-                aria-hidden={copy === 1 || undefined}
-                className={styles.group}
-              >
-                {subcategories.map(({ label, src, href }) => (
-                  <li key={href}>
-                    <Link
-                      href={href}
-                      prefetch={false}
-                      className={styles.item}
-                      tabIndex={copy === 1 ? -1 : undefined}
-                    >
-                      <Image src={src} alt="" width={192} height={192} sizes="180px" />
-                      <span>{label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ))}
+        <div className={styles.artwork}>
+          <picture className={styles.picture}>
+            <source
+              media="(min-width: 768px)"
+              srcSet={desktop.srcSet ?? desktop.src}
+              sizes={desktop.sizes}
+              width={desktop.width}
+              height={desktop.height}
+            />
+            <img
+              {...mobile}
+              alt={shared.alt}
+              className={styles.image}
+            />
+          </picture>
+          <div className={styles.window}>
+            <div className={styles.track}>
+              {[0, 1].map((copy) => (
+                <ul
+                  key={copy}
+                  aria-label="Product subcategories"
+                  aria-hidden={copy === 1 || undefined}
+                  className={styles.group}
+                >
+                  {subcategories.map(({ label, src, href }) => (
+                    <li key={href}>
+                      <Link
+                        href={href}
+                        prefetch={false}
+                        className={styles.item}
+                        tabIndex={copy === 1 ? -1 : undefined}
+                      >
+                        <Image src={src} alt="" width={192} height={192} sizes="180px" />
+                        <span>{label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            </div>
           </div>
         </div>
       </div>

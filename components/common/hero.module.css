@@ -1,8 +1,30 @@
 .banner {
+  --artwork-height: calc(100vw * 1714 / 1208);
   position: relative;
   overflow: hidden;
-  margin-inline: auto;
-  width: min(100%, calc((100dvh - var(--site-header-height, 4.5625rem)) * 1208 / 1714));
+  width: 100%;
+  height: calc(100dvh - var(--site-header-height, 4.5625rem));
+  background: #34405a;
+}
+
+.artwork {
+  position: relative;
+  width: 100%;
+  height: min(100%, var(--artwork-height));
+  background: linear-gradient(to bottom, #e77790 58.73%, #34405a 58.73%);
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .window {
@@ -58,10 +80,15 @@
   to { transform: translateX(-50%); }
 }
 
+@media (max-width: 767px) {
+  .banner {
+    height: var(--artwork-height);
+  }
+}
+
 @media (min-width: 768px) {
   .banner {
-    width: 100%;
-    border-radius: 48px;
+    --artwork-height: calc(100vw * 2394 / 4256);
   }
 
   .window {
