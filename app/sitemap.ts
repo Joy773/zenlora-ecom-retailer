@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const products = await Product.find()
     .select("seoSlug updatedAt category subcategory isOffer isNewArrival")
     .lean();
-  const pages = ["/"];
+  const pages = ["/", "/about", "/faq", "/Refund-Exchange"];
   if (products.some((product) => product.isOffer)) pages.push("/offers");
   if (products.some((product) => product.isNewArrival)) pages.push("/new-arrivals");
   const populated = new Set(products.flatMap((product) =>
