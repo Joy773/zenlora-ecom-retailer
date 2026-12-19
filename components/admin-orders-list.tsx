@@ -1,8 +1,9 @@
+import { retryInvoice } from "@/app/actions/orders";
 import type { AdminOrder } from "@/lib/store-orders";
 import PendingOrderStatus from "./pending-order-status";
 
 function formatMoney(amount: number) {
-  return `৳${new Intl.NumberFormat("en-BD", { maximumFractionDigits: 0 }).format(amount)}`;
+  return `৳${new Intl.NumberFormat("en-BD", { maximumFractionDigits: 2 }).format(amount)}`;
 }
 
 function orderDate(value: string) {
@@ -56,6 +57,19 @@ export default function AdminOrdersList({ orders }: { orders: AdminOrder[] }) {
             )}
           </div>
 
+          {order.invoiceNumber && (
+            <form action={retryInvoice} className="mt-3 flex items-center gap-3 text-sm">
+              <input type="hidden" name="orderNumber" value={order.orderNumber} />
+              <span>
+                Invoice email · {order.invoiceEmailStatus === "review"
+                  ? "review required: check Resend before retrying"
+                  : order.invoiceEmailStatus ?? "pending"}
+              </span>
+              {["pending", "failed", "sending"].includes(order.invoiceEmailStatus ?? "") && (
+                <button type="submit" className="cursor-pointer underline">Retry invoice email</button>
+              )}
+            </form>
+          )}
           <div className="grid gap-5 py-5 md:grid-cols-[minmax(0,1fr)_minmax(15rem,0.7fr)]">
             <div>
               <h3 className="text-sm font-semibold text-foreground">

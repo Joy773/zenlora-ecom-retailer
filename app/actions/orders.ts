@@ -26,3 +26,13 @@ export async function completeOrder(orderNumber: string) {
   }
   return { error: null };
 }
+
+export async function retryInvoice(formData: FormData) {
+  const session = await auth();
+  if (session?.user?.role !== "admin") throw new Error("Admin access required.");
+  const orderNumber = formData.get("orderNumber");
+  if (typeof orderNumber !== "string" || orderNumber.length > 100) return;
+  const { sendInvoice } = await import("@/lib/email/send-invoice");
+  await sendInvoice(orderNumber);
+  revalidatePath("/admin/orders");
+}

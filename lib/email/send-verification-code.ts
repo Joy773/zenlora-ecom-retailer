@@ -45,6 +45,7 @@ export async function sendVerificationCode(
     const resend = new Resend(apiKey);
     const { error } = await resend.emails.send({
       from,
+      replyTo: "zenlora@gmail.com",
       to: email,
       subject: "Your Zenlora verification code",
       text: `Your Zenlora verification code is ${code}. It expires in 10 minutes.`,

@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { createStoreOrder, OrderRequestError } from "@/lib/store-orders";
+
+import { sendInvoice } from "@/lib/email/send-invoice";
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -32,6 +34,7 @@ export async function POST(request: Request) {
 
   try {
     const result = await createStoreOrder(body, session.user.id);
+    after(() => sendInvoice(result.orderNumber));
     return NextResponse.json(result, { status: result.alreadyCreated ? 200 : 201 });
   } catch (error) {
     if (error instanceof OrderRequestError) {
