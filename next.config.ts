@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/api/orders": ["./assets/fonts/*.ttf"],
+    "/admin/orders": ["./assets/fonts/*.ttf"],
+  },
   images: {
     remotePatterns: [
       {
