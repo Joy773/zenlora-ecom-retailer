@@ -9,6 +9,7 @@ import { toast } from "react-toastify";
 import { formatCartMoney, useCart } from "@/context/cart-context";
 import { deliverySummary, getDeliveryFee } from "@/lib/delivery";
 import { formatPrice } from "@/lib/format-price";
+import { trackMetaEvent } from "@/lib/meta-pixel";
 import Button from "./button";
 import ConfirmOderModal from "@/components/confirmOderModal";
 import LoginSignupModal from "@/components/common/login&signup-modal";
@@ -65,11 +66,6 @@ export default function CartView() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(false);
   const closeVerification = useCallback(() => setVerifyOpen(false), []);
-  const handleVerified = useCallback(() => {
-    window.dispatchEvent(new Event("zenlora:customer-verified"));
-    setVerifyOpen(false);
-    setCheckoutOpen(true);
-  }, []);
   const [signInOpen, setSignInOpen] = useState(false);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const closeCheckout = useCallback(() => setCheckoutOpen(false), []);
@@ -81,6 +77,22 @@ export default function CartView() {
   }, []);
   const city = deliveryDetails.city;
   const deliveryFee = getDeliveryFee(city);
+
+  const trackCheckoutStart = useCallback(() => {
+    trackMetaEvent("InitiateCheckout", {
+      content_ids: items.map((item) => item.productId ?? item.slug),
+      num_items: itemCount,
+      value: subtotal + (deliveryFee ?? 0),
+      currency: "BDT",
+    });
+  }, [deliveryFee, itemCount, items, subtotal]);
+
+  const handleVerified = useCallback(() => {
+    window.dispatchEvent(new Event("zenlora:customer-verified"));
+    setVerifyOpen(false);
+    trackCheckoutStart();
+    setCheckoutOpen(true);
+  }, [trackCheckoutStart]);
 
   const requestSignIn = useCallback(() => {
     try {
@@ -147,6 +159,7 @@ export default function CartView() {
         shouldResumeCheckout
       ) {
         setSignInOpen(false);
+        trackCheckoutStart();
         setCheckoutOpen(true);
         try {
           sessionStorage.removeItem(checkoutIntentKey);
@@ -157,7 +170,7 @@ export default function CartView() {
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [isHydrated, session?.user.role, sessionStatus]);
+  }, [isHydrated, session?.user.role, sessionStatus, trackCheckoutStart]);
 
   const updateDeliveryField = (
     field: keyof typeof deliveryDetails,
@@ -195,6 +208,7 @@ export default function CartView() {
     if (sessionStatus === "loading") return;
 
     if (session?.user.role === "customer") {
+      trackCheckoutStart();
       setCheckoutOpen(true);
       return;
     }
@@ -242,6 +256,7 @@ export default function CartView() {
       });
       const result = (await response.json().catch(() => ({}))) as {
         orderNumber?: unknown;
+        alreadyCreated?: unknown;
         error?: unknown;
       };
 
@@ -262,6 +277,16 @@ export default function CartView() {
         throw new Error("The order was saved, but we could not read its number.");
       }
 
+      if (!result.alreadyCreated) {
+        trackMetaEvent("Purchase", {
+          content_ids: items.map((item) => item.productId ?? item.slug),
+          content_type: "product",
+          num_items: itemCount,
+          value: subtotal + (deliveryFee ?? 0),
+          currency: "BDT",
+          order_id: result.orderNumber,
+        });
+      }
       clearCart();
       setCheckoutOpen(false);
       resetCheckoutRequest();
