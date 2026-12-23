@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import MetaPixel from "@/components/MetaPixel";
 import { Suspense } from "react";
 import { Inter, Playfair_Display } from "next/font/google";
 import Providers from "@/components/providers";
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className={`${inter.className} flex min-h-full flex-col`}>
         <Providers>
+          <MetaPixel />
           <Suspense fallback={null}>
             <SiteShell>{children}</SiteShell>
           </Suspense>
