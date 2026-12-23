@@ -9,6 +9,7 @@ import {
 import { toast } from "react-toastify";
 import type { CartProduct } from "@/context/cart-context";
 import { useCart } from "@/context/cart-context";
+import { parseMetaPrice, trackMetaEvent } from "@/lib/meta-pixel";
 import { AddToCartButton } from "./button";
 
 function addToCartWithToast(
@@ -17,6 +18,13 @@ function addToCartWithToast(
   quantity = 1,
 ) {
   addItem(product, quantity);
+  trackMetaEvent("AddToCart", {
+    content_ids: [product.productId ?? product.slug],
+    content_name: product.name,
+    content_type: "product",
+    value: parseMetaPrice(product.price) * quantity,
+    currency: "BDT",
+  });
   toast.success(
     quantity > 1
       ? `Added ${quantity} × ${product.name} to cart`
