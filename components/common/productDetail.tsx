@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   HiOutlineCheck,
   HiOutlineChevronDown,
@@ -12,6 +12,7 @@ import { toast } from "react-toastify";
 import type { CartProduct } from "@/context/cart-context";
 import { useCart } from "@/context/cart-context";
 import { formatPrice } from "@/lib/format-price";
+import { parseMetaPrice, trackMetaEvent } from "@/lib/meta-pixel";
 
 export type ProductDetailInfo = {
   description: string;
@@ -84,6 +85,16 @@ export default function ProductDetail({
   const variantName = size ? `${product.name} ${size}` : product.name;
   const activeText = info[activeTab] || "No information available.";
 
+  useEffect(() => {
+    trackMetaEvent("ViewContent", {
+      content_ids: [product.productId ?? product.slug],
+      content_name: product.name,
+      content_type: "product",
+      value: parseMetaPrice(product.price),
+      currency: "BDT",
+    });
+  }, [product.name, product.price, product.productId, product.slug]);
+
   const handleAddToCart = () => {
     if (!selectedInStock) {
       toast.error("This product is currently out of stock.");
@@ -107,6 +118,13 @@ export default function ProductDetail({
       },
       quantity,
     );
+    trackMetaEvent("AddToCart", {
+      content_ids: [product.productId ?? `${product.slug}-${sizeSlug}`],
+      content_name: variantName,
+      content_type: "product",
+      value: parseMetaPrice(selectedPrice) * quantity,
+      currency: "BDT",
+    });
     toast.success(
       quantity > 1
         ? `Added ${quantity} × ${variantName} to cart`
