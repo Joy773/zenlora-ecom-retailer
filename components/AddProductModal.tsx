@@ -124,7 +124,6 @@ export function AddProductModal({
   const [isOffer, setIsOffer] = useState(Boolean(initialValues?.isOffer));
   const [isBestSelling, setIsBestSelling] = useState(Boolean(initialValues?.isBestSelling));
   const [isSaving, setIsSaving] = useState(false);
-  const [formError, setFormError] = useState("");
 
   const selectedCategory = useMemo(
     () => mainCategories.find((item) => item.value === category) ?? null,
@@ -161,7 +160,6 @@ export function AddProductModal({
     setIsOffer(false);
     setIsBestSelling(false);
     setIsSaving(false);
-    setFormError("");
   };
 
   useEffect(() => {
@@ -274,18 +272,33 @@ export function AddProductModal({
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (!name.trim()) {
+      toast.error("Enter a product name.");
+      return;
+    }
+
+    if (!quantity.trim() || !Number.isInteger(Number(quantity)) || Number(quantity) < 0) {
+      toast.error("Enter a quantity of 0 or more using a whole number.");
+      return;
+    }
+
+    if (!category) {
+      toast.error("Select a product category.");
+      return;
+    }
+
     if (!subcategory.length) {
-      setFormError("Select at least one subcategory before saving.");
+      toast.error("Select at least one subcategory before saving.");
       return;
     }
 
     if (editingSize !== null) {
-      setFormError("Save or cancel the size edit before saving the product.");
+      toast.error("Save or cancel the size edit before saving the product.");
       return;
     }
 
-    if (!sizePrices[0]?.price && !price) {
-      setFormError("Add at least one size with a price before saving.");
+    if (!sizePrices[0]?.price) {
+      toast.error("Add at least one size with a price before saving.");
       return;
     }
 
@@ -297,12 +310,11 @@ export function AddProductModal({
           Boolean(variant.discountedPrice && parseMoney(variant.discountedPrice) === null),
       )
     ) {
-      setFormError("Prices must contain numbers only, such as 500 or 1,500.50.");
+      toast.error("Prices must contain numbers only, such as 500 or 1,500.50.");
       return;
     }
 
     setIsSaving(true);
-    setFormError("");
 
     const formData = new FormData();
     if (mode === "update") {
@@ -341,23 +353,49 @@ export function AddProductModal({
       const response = await fetch("/api/products", {
         method: mode === "update" ? "PATCH" : "POST",
         body: formData,
-      });
-      const result = (await response.json().catch(() => null)) as {
-        error?: string;
-      } | null;
+      }).catch(() => null);
 
-      if (!response.ok) {
-        setFormError(result?.error ?? "Could not save the product.");
-        setIsSaving(false);
+      if (!response) {
+        toast.error("The browser could not reach the server. Check your connection and the product list before trying again.");
         return;
       }
 
-      toast.success(mode === "update" ? "Product has been updated" : "Product has been saved");
+      if (response.status === 413) {
+        toast.error("The photos are too large to send together. Compress them or remove some, then save again.");
+        return;
+      }
+
+      const result = (await response.json().catch(() => null)) as {
+        error?: string;
+        id?: string;
+        warning?: string;
+      } | null;
+
+      if (!response.ok) {
+        if (result?.error) {
+          toast.error(result.error);
+        } else if (response.status === 504) {
+          toast.error("The server took too long to respond. Check the product list before trying again.");
+        } else {
+          toast.error(`The server returned an unexpected error (HTTP ${response.status}). Check the product list before trying again.`);
+        }
+        return;
+      }
+
+      if (!result?.id) {
+        toast.error("The server did not confirm the save. Check the product list before trying again.");
+        return;
+      }
+
+      if (result.warning) {
+        toast.warn(result.warning);
+      } else {
+        toast.success(mode === "update" ? "Product has been updated" : "Product has been saved");
+      }
       window.dispatchEvent(new Event("zenlora:products-changed"));
       onClose();
       resetForm();
-    } catch {
-      setFormError("Could not save the product.");
+    } finally {
       setIsSaving(false);
     }
   };
@@ -399,7 +437,7 @@ export function AddProductModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5">
+        <form noValidate onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5">
           <label className="flex flex-col gap-2">
             <span className="text-[12px] font-medium tracking-wide text-foreground/70">
               Product name
@@ -893,12 +931,6 @@ export function AddProductModal({
               placeholder="daily-spf-50-lotion"
             />
           </label>
-
-          {formError ? (
-            <p className="text-[13px] text-red-600" role="alert">
-              {formError}
-            </p>
-          ) : null}
 
           <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>

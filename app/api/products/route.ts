@@ -37,6 +37,39 @@ function isDuplicateKeyError(error: unknown) {
   );
 }
 
+function productDatabaseError(error: unknown) {
+  if (isDuplicateKeyError(error)) {
+    return NextResponse.json({ error: "This product URL slug is already in use." }, { status: 409 });
+  }
+
+  if (error instanceof mongoose.Error.ValidationError) {
+    const fields = error.errors;
+    const message = fields.seoMetaTitle
+      ? "Shorten the SEO meta title to 60 characters or fewer."
+      : fields.seoMetaDescription
+        ? "Shorten the SEO meta description to 160 characters or fewer."
+        : fields.category || fields.subcategory
+          ? "Select a valid category and matching subcategories."
+          : "The product details failed validation. Check the fields and try again.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+
+  console.error("Product database operation failed", error);
+  return NextResponse.json(
+    { error: "The product database returned an error. Check the product list before trying again." },
+    { status: 500 },
+  );
+}
+
+function productImageError(error: unknown) {
+  console.error("Product image upload failed", error);
+  const message =
+    error instanceof Error && error.message === "Cloudinary is not configured"
+      ? "Image uploads are unavailable because Cloudinary is not configured on the server."
+      : "The photo upload failed. Try a smaller JPG, PNG, or WebP image.";
+  return NextResponse.json({ error: message }, { status: 500 });
+}
+
 function hasInvalidPrices(
   variants: { price: string; discountedPrice?: string }[],
 ) {
@@ -188,7 +221,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const formData = await request.formData();
+  const formData = await request.formData().catch(() => null);
+  if (!formData) {
+    return NextResponse.json({ error: "The server could not read the product form. Submit it again." }, { status: 400 });
+  }
   const name = text(formData, "name");
   const quantity = Number(text(formData, "quantity"));
   const category = text(formData, "category");
@@ -218,12 +254,13 @@ export async function POST(request: Request) {
     );
   }
 
-  await connectMongoose();
-  if (seoSlug && await Product.exists({ seoSlug })) {
-    return NextResponse.json(
-      { error: "This product URL slug is already in use." },
-      { status: 409 },
-    );
+  try {
+    await connectMongoose();
+    if (seoSlug && await Product.exists({ seoSlug })) {
+      return NextResponse.json({ error: "This product URL slug is already in use." }, { status: 409 });
+    }
+  } catch (error) {
+    return productDatabaseError(error);
   }
 
   const productId = new mongoose.Types.ObjectId();
@@ -232,16 +269,11 @@ export async function POST(request: Request) {
   try {
     sizeImages = await uploadVariantImages(formData, { id: productId.toString(), name, seoSlug });
   } catch (error) {
-    const message =
-      error instanceof Error && error.message === "Cloudinary is not configured"
-        ? "Add Cloudinary keys in .env.local before saving product images."
-        : "Could not upload the product images.";
-
-    return NextResponse.json({ error: message }, { status: 500 });
+    return productImageError(error);
   }
 
   try {
-    const product = await Product.create({
+    await Product.create({
       _id: productId,
       name,
       quantity,
@@ -270,19 +302,19 @@ export async function POST(request: Request) {
       isOffer: flag(formData, "isOffer"),
       isBestSelling: flag(formData, "isBestSelling"),
     });
-
-    invalidateCatalogProduct(String(product._id));
-    return NextResponse.json({ id: product._id.toString() });
   } catch (error) {
     await deleteProductImages((sizeImages ?? []).map((image) => image.publicId));
-    if (isDuplicateKeyError(error)) {
-      return NextResponse.json(
-        { error: "This product URL slug is already in use." },
-        { status: 409 },
-      );
-    }
-    throw error;
+    return productDatabaseError(error);
   }
+
+  const id = productId.toString();
+  try {
+    invalidateCatalogProduct(id);
+  } catch (error) {
+    console.error("Catalog refresh failed after product creation", error);
+    return NextResponse.json({ id, warning: "Product saved. The storefront could not refresh right away." });
+  }
+  return NextResponse.json({ id });
 }
 
 export async function PATCH(request: Request) {
@@ -295,7 +327,10 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const formData = await request.formData();
+  const formData = await request.formData().catch(() => null);
+  if (!formData) {
+    return NextResponse.json({ error: "The server could not read the product form. Submit it again." }, { status: 400 });
+  }
   const id = text(formData, "id");
   const name = text(formData, "name");
   const quantity = Number(text(formData, "quantity"));
@@ -333,15 +368,17 @@ export async function PATCH(request: Request) {
     );
   }
 
-  await connectMongoose();
-  if (seoSlug && await Product.exists({ seoSlug, _id: { $ne: id } })) {
-    return NextResponse.json(
-      { error: "This product URL slug is already in use." },
-      { status: 409 },
-    );
+  let product;
+  try {
+    await connectMongoose();
+    if (seoSlug && await Product.exists({ seoSlug, _id: { $ne: id } })) {
+      return NextResponse.json({ error: "This product URL slug is already in use." }, { status: 409 });
+    }
+    product = await Product.findById(id);
+  } catch (error) {
+    return productDatabaseError(error);
   }
 
-  const product = await Product.findById(id);
   if (!product) {
     return NextResponse.json({ error: "Product was not found." }, { status: 404 });
   }
@@ -351,12 +388,7 @@ export async function PATCH(request: Request) {
   try {
     uploadedSizeImages = await uploadVariantImages(formData, { id, name, seoSlug });
   } catch (error) {
-    const message =
-      error instanceof Error && error.message === "Cloudinary is not configured"
-        ? "Add Cloudinary keys in .env.local before saving product images."
-        : "Could not upload the product images.";
-
-    return NextResponse.json({ error: message }, { status: 500 });
+    return productImageError(error);
   }
 
   product.name = name;
@@ -390,28 +422,33 @@ export async function PATCH(request: Request) {
     await product.save();
   } catch (error) {
     await deleteProductImages((uploadedSizeImages ?? []).map((image) => image.publicId));
-    if (isDuplicateKeyError(error)) {
-      return NextResponse.json(
-        { error: "This product URL slug is already in use." },
-        { status: 409 },
-      );
-    }
-    throw error;
+    return productDatabaseError(error);
   }
-  invalidateCatalogProduct(String(product._id));
-  await Product.updateOne(
-    { _id: product._id },
-    {
-      $unset: {
-        price: 1,
-        discountedPrice: 1,
-        discount: 1,
-        additionalInformation: 1,
-      },
-    },
-  );
 
-  return NextResponse.json({ id: product._id.toString() });
+  try {
+    await Product.updateOne(
+      { _id: product._id },
+      {
+        $unset: {
+          price: 1,
+          discountedPrice: 1,
+          discount: 1,
+          additionalInformation: 1,
+        },
+      },
+    );
+  } catch (error) {
+    console.error("Legacy product field cleanup failed", error);
+  }
+
+  const savedId = product._id.toString();
+  try {
+    invalidateCatalogProduct(savedId);
+  } catch (error) {
+    console.error("Catalog refresh failed after product update", error);
+    return NextResponse.json({ id: savedId, warning: "Product updated. The storefront could not refresh right away." });
+  }
+  return NextResponse.json({ id: savedId });
 }
 
 export async function DELETE(request: Request) {
