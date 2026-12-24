@@ -77,6 +77,27 @@ function getDiscountPercent(price: string, discountedPrice: string) {
   return Math.round(((original - sale) / original) * 100);
 }
 
+async function uploadPhoto(file: File, label: string, size: string): Promise<string> {
+  const authorization = await fetch("/api/products/image-upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ label, size }),
+  });
+  const ticket = await authorization.json().catch(() => null);
+  if (!authorization.ok || !ticket?.url || !ticket.fields) {
+    throw new Error(ticket?.error || "The server could not authorize the photo upload.");
+  }
+  const data = new FormData();
+  for (const [key, value] of Object.entries(ticket.fields)) data.set(key, String(value));
+  data.set("file", file);
+  const response = await fetch(ticket.url, { method: "POST", body: data });
+  const image = await response.json().catch(() => null);
+  if (!response.ok || typeof image?.secure_url !== "string") {
+    throw new Error(image?.error?.message || `Cloudinary rejected the photo (HTTP ${response.status}).`);
+  }
+  return image.secure_url;
+}
+
 export function AddProductModal({
   open,
   onClose,
@@ -113,6 +134,7 @@ export function AddProductModal({
     ...variant, images: variant.images ?? [], inStock: variant.inStock ?? initialValues?.inStock ?? true,
   })));
   const [sizeImageFiles, setSizeImageFiles] = useState<Record<string, File[]>>({});
+  const uploadedPhotos = useRef(new Map<string | File, string>());
   const sizeImageInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const [brand, setBrand] = useState(initialValues?.brand ?? "Zenlora");
   const [format, setFormat] = useState(initialValues?.format ?? "");
@@ -150,6 +172,7 @@ export function AddProductModal({
     setSizes([]);
     setSizePrices([]);
     setSizeImageFiles({});
+    uploadedPhotos.current.clear();
     setBrand("Zenlora");
     setFormat("");
     setAboutBrand("");
@@ -321,7 +344,6 @@ export function AddProductModal({
       formData.set("id", initialValues?.id ?? "");
     }
     formData.set("name", name);
-    const calculatedSizePrices = sizePrices;
     formData.set("quantity", quantity);
     formData.set("description", description);
     formData.set("keyBenefits", keyBenefits);
@@ -342,14 +364,30 @@ export function AddProductModal({
     formData.set("isOffer", String(isOffer));
     formData.set("isBestSelling", String(isBestSelling));
     sizes.forEach((size) => formData.append("sizes", size));
-    formData.set("sizePrices", JSON.stringify(calculatedSizePrices));
-    calculatedSizePrices.forEach((variant) => {
-      (sizeImageFiles[variant.size] ?? []).forEach((file) => {
-        formData.append("sizeImages", file);
-        formData.append("sizeImageSizes", variant.size);
-      });
-    });
     try {
+      const variants = [];
+      for (const variant of sizePrices) {
+        const images = new Set(variant.images);
+        for (const file of sizeImageFiles[variant.size] ?? []) {
+          try {
+            // Reuse identical photos across sizes and when retrying a failed save.
+            const key = globalThis.crypto?.subtle
+              ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()))).join(",")
+              : file;
+            let url = uploadedPhotos.current.get(key);
+            if (!url) {
+              url = await uploadPhoto(file, seoSlug || name, variant.size);
+              uploadedPhotos.current.set(key, url);
+            }
+            images.add(url);
+          } catch (error) {
+            toast.error(`${file.name}: ${error instanceof TypeError ? "Check your connection and try again." : error instanceof Error ? error.message : "Photo upload failed."}`);
+            return;
+          }
+        }
+        variants.push({ ...variant, images: [...images] });
+      }
+      formData.set("sizePrices", JSON.stringify(variants));
       const response = await fetch("/api/products", {
         method: mode === "update" ? "PATCH" : "POST",
         body: formData,
@@ -361,7 +399,7 @@ export function AddProductModal({
       }
 
       if (response.status === 413) {
-        toast.error("The photos are too large to send together. Compress them or remove some, then save again.");
+        toast.error("The server rejected the product details because the request exceeded its size limit.");
         return;
       }
 

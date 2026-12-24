@@ -25,6 +25,20 @@ function filenamePart(value: string, limit: number) {
     .slice(0, limit).join("").replace(/^-+|-+$/g, "");
 }
 
+export function signProductImageUpload(label: string, size: string) {
+  const client = cloudinaryConfig();
+  const publicId = [filenamePart(label, 64) || "product", filenamePart(size, 24), randomBytes(16).toString("hex")]
+    .filter(Boolean).join("-");
+  const fields = client.utils.sign_request({
+    timestamp: Math.floor(Date.now() / 1000),
+    public_id: publicId,
+    folder: "zenlora/products",
+    format: "webp",
+    overwrite: "false",
+  });
+  return { url: client.utils.api_url("upload", { resource_type: "image" }), fields };
+}
+
 export async function uploadProductImage(file: File, product: {
   id: string; name: string; seoSlug: string; size: string; position: number;
 }) {
